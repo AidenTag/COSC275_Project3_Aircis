@@ -493,6 +493,7 @@ main_with_console:
 	li		t0,		0x4
 	csrs		md,		t0
 	
+	call 		init_vm
 	## Call run_programs() to invoke each program ROM in turn.
 	call		run_init
 ### ================================================================================================================================

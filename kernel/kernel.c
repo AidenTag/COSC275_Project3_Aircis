@@ -54,6 +54,13 @@
 #define INIT_FILENAME     "init.vmx"
 
 #define MAX_FILENAME_LENGTH   60
+
+#define PTE_SREAD 0x04
+#define PTE_SWRITE 0x08
+#define PTE_SEXEC 0x10
+#define PTE_UREAD 0x20
+#define PTE_UWRITE 0x40
+#define PTE_UEXEC 0x80
 /* =============================================================================================================================== */
 
 
@@ -64,8 +71,7 @@
 typedef struct process {
   struct process* next;
   struct process* prev;
-  address_t       base;
-  address_t       limit;
+  pte_t**         upt; // CHANGE THIS TO POINT TO UPT
   word_t          epc;
   word_t          sp;
   word_t          id;
@@ -250,15 +256,15 @@ word_t do_run (char* filename) {
   }
 
   /* Allocate main memory for the process. */
-  address_t base = mm_allocate();
-  if (base == 0) {
-    return RUN_ERROR_MM_ALLOC;
-  }
+  address_t virtual_page = 0x8000000000; // increment by MM_BLOCK_SIZE for each new process
+  address_t physical_page = mm_allocate();
 
   /* Attempt to read the executable file into the main memory block. */
-  int result = read_filename_to_buffer(base, filename, MM_BLOCK_SIZE);
+  // We loop through the file in chunks of MM_BLOCK_SIZE, reading each chunk into a new block of main memory and mapping it to the process's virtual address space.
+  // LOOP
+  int result = read_filename_to_buffer(physical_page, filename, MM_BLOCK_SIZE);
   if (result < 0) {
-    mm_deallocate(base);
+    mm_deallocate(physical_page);
     if (result == FS_NO_SUCH_FILE)
       return RUN_ERROR_NO_FILE;
     else
@@ -912,7 +918,9 @@ void fs_init () {
 } /* fs_init () */
 /* =============================================================================================================================== */
 
-
+void init_vm() {
+  // create the kernel page table, whose pointer will live in the statics
+}
 
 /* =============================================================================================================================== */
 /**

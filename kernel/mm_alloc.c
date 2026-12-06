@@ -12,11 +12,14 @@
 /* INCLUDES */
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #include "kernel_stub.h"
 #include "mm_alloc.h"
 #include "types.h"
 /* =============================================================================================================================== */
+
+
 
 
 
@@ -63,7 +66,38 @@ void mm_init () {
 } /* mm_init () */
 /* =============================================================================================================================== */
 
+bool map_page (pte_t** upt,
+  address_t virtual_page,
+  address_t physical_page,
+  int permissions) {
+    pte_t* lpt = upt[virtual_page >> 10]; // the first 10 bits of the virtual page number are used to index into the page table
+    if (lpt == NULL) {
+      lpt = (pte_t*)mm_allocate();
 
+      if (lpt == NULL) {
+        return false; // allocation failed
+      }
+    }
+    if (lpt[virtual_page & 0x3FF].physical_page != 0) { // if the physical page is already mapped, return false
+      return false; // page is already mapped
+    }
+    // otherwise write the physical page and permissions to the page table entry
+    lpt[virtual_page & 0x3FF].physical_page = physical_page; // the last 10 bits of the virtual page number are used to index into the page table
+    // now, since the physical addresses are page aligned, we change the last 12 bits of the physical address to the permissions bits
+
+    // the first of these 12 bits is the mapped bit, which is set to 1 to indicate that the page is mapped
+    lpt[virtual_page & 0x3FF].physical_page |= 0x1; // set the mapped bit to 1
+
+    // the second of these is resident bit, which is set to 1 to indicate that the page is resident in memory (I think)
+    lpt[virtual_page & 0x3FF].physical_page |= 0x2; // set the resident bit to 1
+
+    // 2-7 bits are the permissions bits, which are set to the 6 least significant bits of the permissions argument
+    lpt[virtual_page & 0x3FF].physical_page |= (permissions & 0xFC); // set the permissions bits in the last 6 bits of the physical address
+
+
+    upt[virtual_page >> 10] = lpt; // update the page table pointer in the upper-level page table
+    return true;
+}
 
 /* =============================================================================================================================== */
 address_t mm_allocate () {

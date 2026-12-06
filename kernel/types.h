@@ -78,6 +78,10 @@ typedef struct clock_portal {
   uint32_t milliseconds;
   uint32_t trigger;
 } clock_portal_s;
+
+typedef struct pte {
+  address_t physical_page;
+} pte_t;
 /* =============================================================================================================================== */
 
 
