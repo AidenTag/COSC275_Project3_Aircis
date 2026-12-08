@@ -1,6 +1,5 @@
 
 
-
 /* =============================================================================================================================== */
 /* INCLUDES */
 
@@ -18,91 +17,82 @@
 #include "bitmap.h"
 /* =============================================================================================================================== */
 
-
-
 /* =============================================================================================================================== */
 /* CONSTANTS */
 
 #define INIT_ROM_NUMBER 3
 
-#define SYSCALL_NOOP      0xca110000
-#define SYSCALL_EXIT      0xca110001
-#define SYSCALL_PRINT     0xca110002
-#define SYSCALL_RUN       0xca110003
+#define SYSCALL_NOOP 0xca110000
+#define SYSCALL_EXIT 0xca110001
+#define SYSCALL_PRINT 0xca110002
+#define SYSCALL_RUN 0xca110003
 #define SYSCALL_GETLENGTH 0xca110004
-#define SYSCALL_GETDIR    0xca110005
-#define SYSCALL_READ      0xca110006
-#define SYSCALL_WRITE     0xca110007
-#define SYSCALL_CREATE    0xca110008
-#define SYSCALL_DELETE    0xca110009
-#define SYSCALL_RENAME    0xca11000a
+#define SYSCALL_GETDIR 0xca110005
+#define SYSCALL_READ 0xca110006
+#define SYSCALL_WRITE 0xca110007
+#define SYSCALL_CREATE 0xca110008
+#define SYSCALL_DELETE 0xca110009
+#define SYSCALL_RENAME 0xca11000a
 #define SYSCALL_INVALID_CODE -1
 
-#define RUN_ERROR_NO_FILE    -1
+#define RUN_ERROR_NO_FILE -1
 #define RUN_ERROR_HEAP_ALLOC -2
-#define RUN_ERROR_MM_ALLOC   -3
-#define RUN_ERROR_TOO_LARGE  -4
+#define RUN_ERROR_MM_ALLOC -3
+#define RUN_ERROR_TOO_LARGE -4
+
+#define DT_BASE 0x1000
+#define DT_NONE_TYPE 0 /* none_device_code in kernel_stub.asm */
 
 /**
  * The offset of where `a0` is stored on the preservation stack relative to `sp`.  `a0 = x10`, so it is the 10th register,
  * subtracting the 2 that are not preserved (`zero` and `sp` itself), plus 1 for starting one full word back from `sp`.
  */
-#define PRESERVED_A0_OFFSET ( -(10 - 2 + 1) * BYTES_PER_WORD )
+#define PRESERVED_A0_OFFSET (-(10 - 2 + 1) * BYTES_PER_WORD)
 
 #define SCHEDULER_QUANTUM 0x100
 
-#define INIT_FILENAME     "init.vmx"
+#define INIT_FILENAME "init.vmx"
 
-#define MAX_FILENAME_LENGTH   60
-
-#define PTE_SREAD 0x04
-#define PTE_SWRITE 0x08
-#define PTE_SEXEC 0x10
-#define PTE_UREAD 0x20
-#define PTE_UWRITE 0x40
-#define PTE_UEXEC 0x80
+#define MAX_FILENAME_LENGTH 60
 /* =============================================================================================================================== */
-
-
 
 /* =============================================================================================================================== */
 /* TYPES */
 
-typedef struct process {
-  struct process* next;
-  struct process* prev;
-  pte_t**         upt; // CHANGE THIS TO POINT TO UPT
-  word_t          epc;
-  word_t          sp;
-  word_t          id;
-  filename_t      executable;
+typedef struct process
+{
+  struct process *next;
+  struct process *prev;
+  pte_t **upt; // CHANGE THIS TO POINT TO UPT
+  word_t epc;
+  word_t sp;
+  word_t id;
+  filename_t executable;
 } process_s;
 
 typedef char filename_t[60];
 /* =============================================================================================================================== */
 
-
-
 /* =============================================================================================================================== */
 /* GLOBALS */
 
 /** The currently active process. */
-process_s*    current_process = NULL;
+process_s *current_process = NULL;
 
 /** The next available process ID. */
-word_t        next_process_ID = 0;
+word_t next_process_ID = 0;
 
 /** The loaded superblock. */
-superblock_s* superblock      = NULL;
+superblock_s *superblock = NULL;
 
 /** The loaded directory inode. */
-inode_s*      directory_inode = NULL;
+inode_s *directory_inode = NULL;
 
 /** The loaded directory. */
-directory_entry_s* directory_entries = NULL;
+directory_entry_s *directory_entries = NULL;
+
+pte_t **kernel_upt = NULL;
 /* =============================================================================================================================== */
-
-
 
 /* =============================================================================================================================== */
 /**
@@ -110,10 +100,12 @@ directory_entry_s* directory_entries = NULL;
  *
  * \param process The new process to insert.
  */
-void insert_process (process_s* process) {
+void insert_process(process_s *process)
+{
 
   /* Special case: This is the first process. */
-  if (current_process == NULL) {
+  if (current_process == NULL)
+  {
     current_process = process;
     process->next = process;
     process->prev = process;
@@ -121,15 +113,13 @@ void insert_process (process_s* process) {
   }
 
   /* Insert the process after the current one. */
-  process->next         = current_process->next;
-  process->prev         = current_process;
+  process->next = current_process->next;
+  process->prev = current_process;
   current_process->next = process;
-  process->next->prev   = process;
+  process->next->prev = process;
 
 } /* insert_process () */
 /* =============================================================================================================================== */
-
-
 
 /* =============================================================================================================================== */
 /**
@@ -137,65 +127,67 @@ void insert_process (process_s* process) {
  *
  * \param process The process to remove.
  */
-void remove_process (process_s* process) {
+void remove_process(process_s *process)
+{
 
   /* Special case: This is the last process. */
-  if (process->next == process) {
+  if (process->next == process)
+  {
     current_process = NULL;
-    process->next   = NULL;
-    process->prev   = NULL;
+    process->next = NULL;
+    process->prev = NULL;
     return;
   }
 
   /* If this process is the current one, advance to the next process. */
-  if (process == current_process) {
+  if (process == current_process)
+  {
     current_process = current_process->next;
   }
-  
+
   /* Remove the process from its position in the list. */
   process->next->prev = process->prev;
   process->prev->next = process->next;
-  process->next       = NULL;
-  process->prev       = NULL;
+  process->next = NULL;
+  process->prev = NULL;
 
 } /* remove_process () */
 /* =============================================================================================================================== */
-
-
 
 /* =============================================================================================================================== */
 /**
  * Determine whether it is time to switch to another process -- whether the quanta expired.
  */
-void cpu_scheduler () {
+void cpu_scheduler()
+{
 
   /* Is it time for a context switch? */
   word_t cycles;
-  if (quantum_expired()) {
+  if (quantum_expired())
+  {
 
     /* Move to the next process in the list and jump into it with a whole new quantum. */
     current_process = current_process->next;
-    cycles          = SCHEDULER_QUANTUM;
-    
-  } else {
+    cycles = SCHEDULER_QUANTUM;
+  }
+  else
+  {
 
     /* Time is left on this quantum, so finish it (by requesting 0 new cycles for the next scheduling). */
     cycles = 0;
-
   }
-    
+
   userspace_jump(current_process->epc, current_process->sp, current_process->base, current_process->limit, cycles);
-  
+
 } // cpu_scheduler ()
 /* =============================================================================================================================== */
-
-
 
 /* =============================================================================================================================== */
 /**
  * Perform the NOOP syscall.
  */
-void do_noop () {
+void do_noop()
+{
 
   DEBUG("NOOP requested");
 
@@ -205,15 +197,14 @@ void do_noop () {
 } /* do_noop () */
 /* =============================================================================================================================== */
 
-
-
 /* =============================================================================================================================== */
 /**
  * Perform the EXIT syscall.  Terminate and remove this process, choosing another to become the current process.
  *
  * \param status The exiting status of the process.
  */
-void do_exit (word_t status) {
+void do_exit(word_t status)
+{
 
   print("[kernel:] EXIT pid ");
   print_dec(current_process->id);
@@ -225,14 +216,12 @@ void do_exit (word_t status) {
   mm_deallocate(current_process->base);
 
   /* Remove the process from the process list and deallocate its object. */
-  process_s* process = current_process;
+  process_s *process = current_process;
   remove_process(process);
   deallocate(process);
 
 } /* do_exit () */
 /* =============================================================================================================================== */
-
-
 
 /* =============================================================================================================================== */
 /**
@@ -242,18 +231,23 @@ void do_exit (word_t status) {
  * \return the new process ID if successful; <code>-1</code> if the ROM number is invalid, <code>-2</code> if process object
  *         allocation failed, or <code>-3</code> if main memory allocation failed.
  */
-word_t do_run (char* filename) {
+word_t do_run(char *filename){
 
   print("[kernel:] RUN ");
-  //meow commented this out
+  // meow commented this out
   //__asm__ volatile ("ebreak");
   print(filename);
   print("\n");
 
   /* If this is not the initial process being created, advance the current process PC so that it resumes after the ecall. */
-  if (current_process != NULL) {
+  if (current_process != NULL)
+  {
     current_process->epc += 4;
   }
+
+
+  // allocate a new page table for the process
+  pte_t** upt = mm_allocate();
 
   /* Allocate main memory for the process. */
   address_t virtual_page = 0x8000000000; // increment by MM_BLOCK_SIZE for each new process
@@ -262,36 +256,51 @@ word_t do_run (char* filename) {
   /* Attempt to read the executable file into the main memory block. */
   // We loop through the file in chunks of MM_BLOCK_SIZE, reading each chunk into a new block of main memory and mapping it to the process's virtual address space.
   // LOOP
-  int result = read_filename_to_buffer(physical_page, filename, MM_BLOCK_SIZE);
-  if (result < 0) {
+
+  // use the filename to grab the size of the file.
+  
+  int file_length = getlength((char*)filename);
+  
+  int result = read_filename_to_buffer(virtual_page, filename, file_length);
+  if (result < 0)
+  {
     mm_deallocate(physical_page);
     if (result == FS_NO_SUCH_FILE)
       return RUN_ERROR_NO_FILE;
     else
       return RUN_ERROR_TOO_LARGE;
   }
-  
+
   /* Create a new process object insert it. */
-  process_s* process = allocate(sizeof(*process));
-  if (process == NULL) {
-    mm_deallocate(base);
+  process_s *process = allocate(sizeof(*process));
+  if (process == NULL)
+  {
+    mm_deallocate(physical_page);
+    // mm_deallocate(base);
     return RUN_ERROR_HEAP_ALLOC;
   }
-  process->epc        = 0;
-  process->sp         = MM_BLOCK_SIZE;
-  process->id         = next_process_ID++;
-  process->base       = base;
-  process->limit      = base + MM_BLOCK_SIZE;
+
+  int num_pages = file_length/ MM_BLOCK_SIZE;
+  for (int i=0; i<num_pages; i++){
+    physical_page = mm_allocate();
+    if (physical_page == 0){
+      deallocate(process);
+      return RUN_ERROR_MM_ALLOC;
+    }
+    map_page(upt, virtual_page + i*MM_BLOCK_SIZE, physical_page, PTE_UREAD | PTE_UWRITE | PTE_UEXEC);
+  }
+  process->epc = 0;
+  process->sp = MM_BLOCK_SIZE;
+  process->id = next_process_ID++;
+  process->upt = upt;
   string_copy(process->executable, filename, sizeof(process->executable));
 
   insert_process(process);
-  
+
   return process->id;
 
 } /* do_run () */
 /* =============================================================================================================================== */
-
-
 
 /* =============================================================================================================================== */
 /**
@@ -300,49 +309,58 @@ word_t do_run (char* filename) {
  * \param msg A pointer to a null-terminated string in the process's address space.
  * \return <code>0</code> if the message was successfully printed; <code>-1</code> otherwise (e.g., the string pointer was invalid.)
  */
-word_t do_print (address_t msg) {
+word_t do_print(address_t msg)
+{
 
   /* Translate the string's pointer from a virtual to a physical address, verifying that it is in range. */
   msg = msg + current_process->base;
-  if (msg >= current_process->limit) {
+  if (msg >= current_process->limit)
+  {
     return -1;
   }
-  
+
   /* Make the printing happen. */
-  print((char*)msg);
+  print((char *)msg);
   print("\n");
 
   /* Advance the process PC so that it resumes after the ecall. */
   current_process->epc += 4;
-  
+
   return 0;
-  
+
 } /* do_print () */
 /* =============================================================================================================================== */
 
-int getlength(char* filename) {
-  address_t filename_addr = (address_t) filename + current_process->base;
-  if (filename_addr >= current_process->limit) {
+int getlength(char *filename)
+{
+  address_t filename_addr = (address_t)filename + current_process->base;
+  if (filename_addr >= current_process->limit)
+  {
     return -1;
   }
 
-  filename = (char*)filename_addr;
+  filename = (char *)filename_addr;
 
-  if (filename == NULL) {
+  if (filename == NULL)
+  {
     // We need to grab the number of entries in '/'
     return directory_inode->length / sizeof(directory_entry_s);
   }
-  if (string_length(filename, MAX_FILENAME_LENGTH + 1) > MAX_FILENAME_LENGTH) {
+  if (string_length(filename, MAX_FILENAME_LENGTH + 1) > MAX_FILENAME_LENGTH)
+  {
     return -2;
   }
 
   block_number_t inode_block = search_directory(filename);
-  if (inode_block == 0) return FS_NO_SUCH_FILE;
-  
+  if (inode_block == 0)
+    return FS_NO_SUCH_FILE;
+
   /* Load the inode. */
-  inode_s* inode = allocate(BYTES_PER_BLOCK);
-  if (inode == NULL) return FS_OTHER_FAIL;
-  if (bd_read_block(inode_block, (address_t)inode) < 0) {
+  inode_s *inode = allocate(BYTES_PER_BLOCK);
+  if (inode == NULL)
+    return FS_OTHER_FAIL;
+  if (bd_read_block(inode_block, (address_t)inode) < 0)
+  {
     // ERROR
     deallocate(inode);
     return FS_OTHER_FAIL;
@@ -352,7 +370,6 @@ int getlength(char* filename) {
   deallocate(inode);
   inode = NULL;
 
-
   print("File: ");
   print(filename);
   print("\nLength: ");
@@ -360,65 +377,77 @@ int getlength(char* filename) {
 
   current_process->epc += 4;
   return length;
-
 }
 
-void getdir (filename_t* file_list_buffer) {
-  if (file_list_buffer == NULL) return;
+void getdir(filename_t *file_list_buffer)
+{
+  if (file_list_buffer == NULL)
+    return;
   int num_entries = directory_inode->length / sizeof(directory_entry_s);
-  for (int i = 0; i < num_entries; i++) {
+  for (int i = 0; i < num_entries; i++)
+  {
     string_copy(file_list_buffer[i], directory_entries[i].filename, sizeof(filename_t));
   }
   current_process->epc += 4;
-  print_array((char**) file_list_buffer, num_entries);
+  print_array((char **)file_list_buffer, num_entries);
 }
 
-int read (char* filename, int offset, int length, void* buffer){
-  /* 
-  Copy the whole file into a part of RAM, then read the requested range. 
+int read(char *filename, int offset, int length, void *buffer)
+{
+  /*
+  Copy the whole file into a part of RAM, then read the requested range.
   - we need place in memory for the inode block, the whole file, and the buffer (given).
   */
   current_process->epc += 4;
 
-  if (filename == NULL) {
+  if (filename == NULL)
+  {
     return FS_INVAL_NAME;
   }
-  if (buffer == NULL){
+  if (buffer == NULL)
+  {
     return FS_INVAL_BUFFER;
   }
 
-  address_t filename_addr = (address_t) filename + current_process->base;
-  if (filename_addr >= current_process->limit) {
+  address_t filename_addr = (address_t)filename + current_process->base;
+  if (filename_addr >= current_process->limit)
+  {
     return FS_INVAL_NAME;
   }
 
-  filename = (char*)filename_addr;
+  filename = (char *)filename_addr;
 
-  address_t buffer_addr = (address_t) buffer + current_process->base;
-  if (buffer_addr >= current_process->limit) {
+  address_t buffer_addr = (address_t)buffer + current_process->base;
+  if (buffer_addr >= current_process->limit)
+  {
     return FS_INVAL_BUFFER;
   }
 
-  buffer = (void*)buffer_addr;
+  buffer = (void *)buffer_addr;
 
-  if (string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH) {
+  if (string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH)
+  {
     return FS_INVAL_NAME;
   }
 
   /* Lookup the filename to get the inode. */
   block_number_t inode_block = search_directory(filename);
-  if (inode_block == 0) return FS_NO_SUCH_FILE;
+  if (inode_block == 0)
+    return FS_NO_SUCH_FILE;
 
-  inode_s* inode = allocate(BYTES_PER_BLOCK);
-  if (inode == NULL) return FS_OTHER_FAIL;
-  
-  if (bd_read_block(inode_block, (address_t)inode) < 0) {
+  inode_s *inode = allocate(BYTES_PER_BLOCK);
+  if (inode == NULL)
+    return FS_OTHER_FAIL;
+
+  if (bd_read_block(inode_block, (address_t)inode) < 0)
+  {
     deallocate(inode);
     return FS_OTHER_FAIL;
   }
 
   int file_length = inode->length;
-  if (offset < 0 || length < 0 || offset + length > file_length) {
+  if (offset < 0 || length < 0 || offset + length > file_length)
+  {
     deallocate(inode);
     return FS_INVAL_RANGE;
   }
@@ -426,93 +455,106 @@ int read (char* filename, int offset, int length, void* buffer){
   int num_blocks = (file_length + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK;
 
   // Grab a space in memory for the whole file, then read it into that space.
-  address_t file_buffer = (address_t) allocate(num_blocks * BYTES_PER_BLOCK);
-  if (file_buffer == 0) {
+  address_t file_buffer = (address_t)allocate(num_blocks * BYTES_PER_BLOCK);
+  if (file_buffer == 0)
+  {
     deallocate(inode);
     return FS_OTHER_FAIL;
   }
-  if (read_inode_to_buffer(file_buffer, inode, file_length) < 0) {
-    deallocate((void*) file_buffer);
+  if (read_inode_to_buffer(file_buffer, inode, file_length) < 0)
+  {
+    deallocate((void *)file_buffer);
     deallocate(inode);
     return FS_OTHER_FAIL;
   }
 
   // Copy from offset to offset + length
   DMA_portal_ptr->src = file_buffer + offset;
-  DMA_portal_ptr->dst = (address_t) buffer;
+  DMA_portal_ptr->dst = (address_t)buffer;
   DMA_portal_ptr->length = length;
 
-  deallocate((void*)file_buffer);
+  deallocate((void *)file_buffer);
   deallocate(inode);
 
-  //return the amount of bytes read
+  // return the amount of bytes read
   return length;
 }
 
-int write (char* filename, int offset, int length, void* buffer){
+int write(char *filename, int offset, int length, void *buffer)
+{
   current_process->epc += 4;
 
-  if (filename == NULL) {
+  if (filename == NULL)
+  {
     return FS_INVAL_NAME;
   }
-  if (buffer == NULL){
+  if (buffer == NULL)
+  {
     return FS_INVAL_BUFFER;
   }
 
-  address_t filename_addr = (address_t) filename + current_process->base;
-  if (filename_addr >= current_process->limit) {
+  address_t filename_addr = (address_t)filename + current_process->base;
+  if (filename_addr >= current_process->limit)
+  {
     return FS_INVAL_NAME;
   }
 
-  filename = (char*)filename_addr;
+  filename = (char *)filename_addr;
 
-  address_t buffer_addr = (address_t) buffer + current_process->base;
-  if (buffer_addr >= current_process->limit) {
+  address_t buffer_addr = (address_t)buffer + current_process->base;
+  if (buffer_addr >= current_process->limit)
+  {
     return FS_INVAL_BUFFER;
   }
-  
-  buffer = (void*)buffer_addr;
 
-  if (string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH) {
+  buffer = (void *)buffer_addr;
+
+  if (string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH)
+  {
     return FS_INVAL_NAME;
   }
 
   /* Lookup the filename to get the inode. */
   block_number_t inode_block = search_directory(filename);
-  if (inode_block == 0) return FS_NO_SUCH_FILE;
+  if (inode_block == 0)
+    return FS_NO_SUCH_FILE;
 
-  inode_s* inode = allocate(BYTES_PER_BLOCK);
-  if (inode == NULL) return FS_OTHER_FAIL;
-  if (bd_read_block(inode_block, (address_t)inode) < 0) {
+  inode_s *inode = allocate(BYTES_PER_BLOCK);
+  if (inode == NULL)
+    return FS_OTHER_FAIL;
+  if (bd_read_block(inode_block, (address_t)inode) < 0)
+  {
     deallocate(inode);
     return FS_OTHER_FAIL;
   }
 
   int file_length = inode->length;
-  if (offset < 0 || length < 0) {
+  if (offset < 0 || length < 0)
+  {
     deallocate(inode);
     return FS_INVAL_RANGE;
   }
 
-  int num_blocks = (file_length + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK; //need to round up
-
-
+  int num_blocks = (file_length + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK; // need to round up
 
   // Now grab a spot in RAM for the whole file, then read it into that space.
-  address_t file_buffer = (address_t) allocate(num_blocks * BYTES_PER_BLOCK);
-  if (file_buffer == 0) {
+  address_t file_buffer = (address_t)allocate(num_blocks * BYTES_PER_BLOCK);
+  if (file_buffer == 0)
+  {
     deallocate(inode);
     return FS_OTHER_FAIL;
   }
-  
-  if (read_inode_to_buffer(file_buffer, inode, file_length) < 0) {
-    deallocate((void*)file_buffer);
+
+  if (read_inode_to_buffer(file_buffer, inode, file_length) < 0)
+  {
+    deallocate((void *)file_buffer);
     deallocate(inode);
     return FS_OTHER_FAIL;
   }
-  
+
   // Handle whether we need to extend the file.
-  if(length + offset > file_length){
+  if (length + offset > file_length)
+  {
     int num_new_blocks = (offset + length + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK - num_blocks;
 
     file_length = offset + length;
@@ -522,31 +564,38 @@ int write (char* filename, int offset, int length, void* buffer){
 
     block_number_t bitmap_block = superblock->bitmap_block;
 
-    bitmap_entry_t* bitmap = allocate(BYTES_PER_BLOCK);
-    if (bitmap == NULL) {
+    bitmap_entry_t *bitmap = allocate(BYTES_PER_BLOCK);
+    if (bitmap == NULL)
+    {
       deallocate(inode);
       return FS_OTHER_FAIL;
     }
-    
-    if (bd_read_block(bitmap_block, (address_t)bitmap) < 0) {
+
+    if (bd_read_block(bitmap_block, (address_t)bitmap) < 0)
+    {
       deallocate(inode);
       deallocate(bitmap);
       return FS_OTHER_FAIL;
     }
 
     // try to allocate the needed blocks, add them to inode blocks
-    for (int i = 0; i < num_new_blocks; i++) {
+    for (int i = 0; i < num_new_blocks; i++)
+    {
       int new_block = alloc_block(superblock, bitmap);
-      if (new_block == 0) {
+      if (new_block == 0)
+      {
         deallocate(inode);
         deallocate(bitmap);
         return FS_OTHER_FAIL;
-      } else {
+      }
+      else
+      {
         inode->blocks[num_blocks + i] = new_block; // we don't have the minus 1 cuz we want this to be a new index in the array
       }
     }
     // update the bitmap block on block device
-    if (bd_write_block(bitmap_block, (address_t)bitmap) < 0) {
+    if (bd_write_block(bitmap_block, (address_t)bitmap) < 0)
+    {
       deallocate(inode);
       deallocate(bitmap);
       return FS_OTHER_FAIL;
@@ -556,73 +605,83 @@ int write (char* filename, int offset, int length, void* buffer){
   }
 
   // Overwrite offset to offset + length
-  DMA_portal_ptr->src = (address_t) buffer;
+  DMA_portal_ptr->src = (address_t)buffer;
   DMA_portal_ptr->dst = file_buffer + offset;
   DMA_portal_ptr->length = length;
 
   // Now write to all the blocks in inode->blocks
-  for (int i = 0; i < num_blocks; i++) {
-    if (bd_write_block(inode->blocks[i], file_buffer + i * BYTES_PER_BLOCK) < 0) {
-      deallocate((void*)file_buffer);
+  for (int i = 0; i < num_blocks; i++)
+  {
+    if (bd_write_block(inode->blocks[i], file_buffer + i * BYTES_PER_BLOCK) < 0)
+    {
+      deallocate((void *)file_buffer);
       deallocate(inode);
       return FS_OTHER_FAIL;
     }
   }
   // update the inode block on block device
-  if (bd_write_block(inode_block, (address_t)inode) < 0) {
+  if (bd_write_block(inode_block, (address_t)inode) < 0)
+  {
     deallocate(inode);
     return FS_OTHER_FAIL;
   }
 
-  deallocate((void*)file_buffer);
+  deallocate((void *)file_buffer);
   deallocate(inode);
 
   return length;
 }
 
-int create (char* filename){
+int create(char *filename)
+{
   current_process->epc += 4;
 
-  if(filename == NULL) {
+  if (filename == NULL)
+  {
     return FS_INVAL_NAME;
   }
 
-  address_t filename_addr = (address_t) filename + current_process->base;
-  if (filename_addr >= current_process->limit) {
+  address_t filename_addr = (address_t)filename + current_process->base;
+  if (filename_addr >= current_process->limit)
+  {
     return FS_INVAL_NAME;
   }
-  filename = (char*)filename_addr;
+  filename = (char *)filename_addr;
 
-  if (string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH) {
+  if (string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH)
+  {
     return FS_INVAL_NAME;
   }
 
   block_number_t inode_block = search_directory(filename);
-  if (inode_block != 0) return FS_NO_SUCH_FILE; /*file already exists, -2*/
+  if (inode_block != 0)
+    return FS_NO_SUCH_FILE; /*file already exists, -2*/
 
-  bitmap_entry_t* bitmap = allocate(BYTES_PER_BLOCK);
-  if (bitmap == NULL) return FS_OTHER_FAIL;
-  
-  inode_s* inode = allocate(BYTES_PER_BLOCK);
-  
-  if (inode == NULL) return FS_OTHER_FAIL;
-  
+  bitmap_entry_t *bitmap = allocate(BYTES_PER_BLOCK);
+  if (bitmap == NULL)
+    return FS_OTHER_FAIL;
+
+  inode_s *inode = allocate(BYTES_PER_BLOCK);
+
+  if (inode == NULL)
+    return FS_OTHER_FAIL;
+
   inode->length = 0;
-  inode->link_count = 1;/* 
-  inode->creation_time = get_time();
-  inode->modified_time = get_time();
-  inode->accessed_time = get_time(); */
-  
+  inode->link_count = 1; /*
+   inode->creation_time = get_time();
+   inode->modified_time = get_time();
+   inode->accessed_time = get_time(); */
 
   block_number_t bitmap_block = superblock->bitmap_block;
 
-
-  if (bitmap == NULL) {
+  if (bitmap == NULL)
+  {
     deallocate(inode);
     return FS_OTHER_FAIL;
   }
-    
-  if (bd_read_block(bitmap_block, (address_t)bitmap) < 0) {
+
+  if (bd_read_block(bitmap_block, (address_t)bitmap) < 0)
+  {
     deallocate(inode);
     deallocate(bitmap);
     return FS_OTHER_FAIL;
@@ -630,7 +689,8 @@ int create (char* filename){
 
   // try to allocate the needed blocks, add them to inode blocks
   inode_block = alloc_block(superblock, bitmap);
-  if (inode_block == 0) {
+  if (inode_block == 0)
+  {
     deallocate(inode);
     deallocate(bitmap);
     return FS_OTHER_FAIL;
@@ -639,28 +699,30 @@ int create (char* filename){
   // We make a small assumption that the blocks that hold the directory entries have enough space
 
   int num_entries = directory_inode->length / sizeof(directory_entry_s);
-  directory_entry_s* entry = &directory_entries[num_entries];
+  directory_entry_s *entry = &directory_entries[num_entries];
   entry->inode_block = inode_block;
   string_copy(entry->filename, filename, MAX_FILENAME_LENGTH);
-
 
   directory_inode->length += sizeof(directory_entry_s);
 
   // update the inode block on block device
-  if (bd_write_block(inode_block, (address_t)inode) < 0) {
+  if (bd_write_block(inode_block, (address_t)inode) < 0)
+  {
     deallocate(inode);
     deallocate(bitmap);
     return FS_OTHER_FAIL;
   }
   // update the bitmap block on block device
-  if (bd_write_block(bitmap_block, (address_t)bitmap) < 0) {
+  if (bd_write_block(bitmap_block, (address_t)bitmap) < 0)
+  {
     deallocate(inode);
     deallocate(bitmap);
     return FS_OTHER_FAIL;
   }
 
   print("finished create!\n");
-  if (search_directory(filename) == 0) {
+  if (search_directory(filename) == 0)
+  {
     print("create failed");
     deallocate(inode);
     deallocate(bitmap);
@@ -672,12 +734,15 @@ int create (char* filename){
   return 0;
 }
 
-int find_and_delete_dir_entry(char* filename){
+int find_and_delete_dir_entry(char *filename)
+{
   // Delete the directory entry and adjust length
   int num_entries = directory_inode->length / sizeof(directory_entry_s);
-  
-  for (int i = 0; i < num_entries; i++) {
-    if (string_compare(directory_entries[i].filename, filename, MAX_FILENAME_LEN) == 0) {
+
+  for (int i = 0; i < num_entries; i++)
+  {
+    if (string_compare(directory_entries[i].filename, filename, MAX_FILENAME_LEN) == 0)
+    {
       // Grab the last entry and move it to the current position
       // (Copy field-by-field: a whole-struct assignment makes the compiler emit a call to memcpy, which we don't have.)
       directory_entries[i].inode_block = directory_entries[num_entries - 1].inode_block;
@@ -685,38 +750,45 @@ int find_and_delete_dir_entry(char* filename){
       directory_inode->length -= sizeof(directory_entry_s);
       return 0;
     }
-  } 
+  }
   return -1;
 }
 
-int delete (char* filename){
+int delete(char *filename)
+{
   current_process->epc += 4;
-  if (filename == NULL || string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH) {
+  if (filename == NULL || string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH)
+  {
     return FS_INVAL_NAME;
   }
   block_number_t inode_block_to_delete = search_directory(filename);
-  if (inode_block_to_delete == 0) return FS_NO_SUCH_FILE;
+  if (inode_block_to_delete == 0)
+    return FS_NO_SUCH_FILE;
 
-  inode_s* inode_to_delete = allocate(BYTES_PER_BLOCK);
-  if (inode_to_delete == NULL) return FS_OTHER_FAIL;
+  inode_s *inode_to_delete = allocate(BYTES_PER_BLOCK);
+  if (inode_to_delete == NULL)
+    return FS_OTHER_FAIL;
 
-  if (bd_read_block(inode_block_to_delete, (address_t)inode_to_delete) < 0) {
+  if (bd_read_block(inode_block_to_delete, (address_t)inode_to_delete) < 0)
+  {
     deallocate(inode_to_delete);
     return FS_OTHER_FAIL;
   }
 
-  bitmap_entry_t* bitmap = allocate(BYTES_PER_BLOCK);
-  if (bitmap == NULL) return FS_OTHER_FAIL;
+  bitmap_entry_t *bitmap = allocate(BYTES_PER_BLOCK);
+  if (bitmap == NULL)
+    return FS_OTHER_FAIL;
 
   block_number_t bitmap_block = superblock->bitmap_block;
 
-  if (bitmap == NULL) {
+  if (bitmap == NULL)
+  {
     deallocate(inode_to_delete);
     return FS_OTHER_FAIL;
-    
   }
-    
-  if (bd_read_block(bitmap_block, (address_t)bitmap) < 0) {
+
+  if (bd_read_block(bitmap_block, (address_t)bitmap) < 0)
+  {
     deallocate(inode_to_delete);
     deallocate(bitmap);
     return FS_OTHER_FAIL;
@@ -724,40 +796,44 @@ int delete (char* filename){
 
   // Free the blocks
   int num_blocks = (inode_to_delete->length + BYTES_PER_BLOCK - 1) / BYTES_PER_BLOCK;
-  for (int i = 0; i < num_blocks; i++) {
+  for (int i = 0; i < num_blocks; i++)
+  {
     mark_free(bitmap, inode_to_delete->blocks[i]);
   }
 
-  
-  if (find_and_delete_dir_entry(filename) != 0) {
+  if (find_and_delete_dir_entry(filename) != 0)
+  {
     return FS_OTHER_FAIL;
   }
-  
 
   // Free the inode block
   mark_free(bitmap, inode_block_to_delete);
 
   return 0;
-
 }
 
-int rename (char* oldname, char* newname){
+int rename(char *oldname, char *newname){
   current_process->epc += 4;
-  if ((newname == NULL || string_length(newname, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH)||(oldname == NULL || string_length(oldname, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH)) {
+  if ((newname == NULL || string_length(newname, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH) || (oldname == NULL || string_length(oldname, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH))
+  {
     return FS_INVAL_NAME;
   }
 
-  if (search_directory(oldname)== 0) return FS_NO_SUCH_FILE;
+  if (search_directory(oldname) == 0)
+    return FS_NO_SUCH_FILE;
 
-  if (search_directory(newname)!= 0) return -3;
+  if (search_directory(newname) != 0)
+    return -3;
 
   int num_entries = directory_inode->length / sizeof(directory_entry_s);
 
-  for (int i = 0; i < num_entries; i += 1) {
-    directory_entry_s* current = &directory_entries[i];
+  for (int i = 0; i < num_entries; i += 1)
+  {
+    directory_entry_s *current = &directory_entries[i];
 
     // If this is a match, return the current entry.
-    if (current->inode_block != 0 && string_compare(current->filename, oldname, MAX_FILENAME_LEN) == 0) {
+    if (current->inode_block != 0 && string_compare(current->filename, oldname, MAX_FILENAME_LEN) == 0)
+    {
       string_copy(current->filename, newname, MAX_FILENAME_LENGTH);
     }
   }
@@ -775,142 +851,161 @@ int rename (char* oldname, char* newname){
  * \param arg3 An additional argument; whether it is relevant depends upon which syscall is requested.
  * \param arg4 An additional argument; whether it is relevant depends upon which syscall is requested.
  */
-void do_syscall (word_t code, word_t arg0, word_t arg1, word_t arg2, word_t arg3, word_t arg4) {
+void do_syscall(word_t code, word_t arg0, word_t arg1, word_t arg2, word_t arg3, word_t arg4)
+{
 
   /* Copy the preserved epc & sp into the process's info. */
   current_process->epc = preserved_epc;
-  current_process->sp  = preserved_sp;
-  
+  current_process->sp = preserved_sp;
+
   /* Dispatch on the requested system call by code. */
-  bool   has_return_value = false;
-  word_t result           = 0;
-  if (code == SYSCALL_NOOP) {
+  bool has_return_value = false;
+  word_t result = 0;
+  if (code == SYSCALL_NOOP)
+  {
 
     do_noop();
+  }
+  else if (code == SYSCALL_EXIT)
+  {
 
-  } else  if (code == SYSCALL_EXIT) {
-    
     do_exit(arg0);
     /* Special case: If the last process just exited, halt the kernel. */
-    if (current_process == NULL) {
+    if (current_process == NULL)
+    {
       print("[kernel:] All processes terminated\n");
       halt_kernel();
     }
+  }
+  else if (code == SYSCALL_RUN)
+  {
 
-  } else if (code == SYSCALL_RUN) {
-    
     has_return_value = true;
-    result = do_run((char*)arg0);
+    result = do_run((char *)arg0);
+  }
+  else if (code == SYSCALL_PRINT)
+  {
 
-  } else if (code == SYSCALL_PRINT) {
-    
     has_return_value = true;
     result = do_print((address_t)arg0);
-    
-  } else if (code == SYSCALL_GETLENGTH) {
-    
-    has_return_value = true;
-    result = getlength((char*)arg0);
-    
-  } else if (code == SYSCALL_GETDIR) {
-    getdir((filename_t*)arg0);
-  
-  } else if (code == SYSCALL_READ) {
-    has_return_value = true;
-    result = read ((char*)arg0, (int)arg1, (int)arg2, (void*)arg3);
+  }
+  else if (code == SYSCALL_GETLENGTH)
+  {
 
-  } else if (code == SYSCALL_WRITE) {
     has_return_value = true;
-    result = write((char*)arg0, (int)arg1, (int)arg2, (void*)arg3);
-    
-  } else if (code == SYSCALL_CREATE) {
+    result = getlength((char *)arg0);
+  }
+  else if (code == SYSCALL_GETDIR)
+  {
+    getdir((filename_t *)arg0);
+  }
+  else if (code == SYSCALL_READ)
+  {
     has_return_value = true;
-    result = create((char*)arg0);
-    
-  } else if (code == SYSCALL_DELETE) {
+    result = read((char *)arg0, (int)arg1, (int)arg2, (void *)arg3);
+  }
+  else if (code == SYSCALL_WRITE)
+  {
     has_return_value = true;
-    result = delete((char*)arg0);
-    
-  } else if (code == SYSCALL_RENAME) {
+    result = write((char *)arg0, (int)arg1, (int)arg2, (void *)arg3);
+  }
+  else if (code == SYSCALL_CREATE)
+  {
     has_return_value = true;
-    result = rename((char*)arg0, (char*)arg1);
-  } else {
+    result = create((char *)arg0);
+  }
+  else if (code == SYSCALL_DELETE)
+  {
+    has_return_value = true;
+    result = delete((char *)arg0);
+  }
+  else if (code == SYSCALL_RENAME)
+  {
+    has_return_value = true;
+    result = rename((char *)arg0, (char *)arg1);
+  }
+  else
+  {
     result = SYSCALL_INVALID_CODE;
   }
 
   /* If there is a return value, copy it into the current process's preserved a0 register space on its stack. */
-  if (has_return_value) {
-    word_t* preserved_a0 = (word_t*)(current_process->base + current_process->sp + PRESERVED_A0_OFFSET);
-    *preserved_a0        = result;
+  if (has_return_value)
+  {
+    word_t *preserved_a0 = (word_t *)(current_process->base + current_process->sp + PRESERVED_A0_OFFSET);
+    *preserved_a0 = result;
   }
 
   /* Schedule a process. */
   cpu_scheduler();
-  
+
 } /* do_syscall () */
 /* =============================================================================================================================== */
-
-
 
 /* =============================================================================================================================== */
 /**
  * Process a clock alarm interrupt with a context switch.  <b>Does not return.</b>
  */
-void do_alarm (word_t code, word_t arg0) {
+void do_alarm(word_t code, word_t arg0)
+{
 
   /* Copy the preserved epc & sp into the process's info. */
   current_process->epc = preserved_epc;
-  current_process->sp  = preserved_sp;
+  current_process->sp = preserved_sp;
 
   /* The scheduler will determine what process to run and then run it. */
   cpu_scheduler();
-  
+
 } /* do_alarm () */
 /* =============================================================================================================================== */
 
-
-
 /* =============================================================================================================================== */
 #define FS_METADATA_SUPERBLOCK 0
-#define FS_METADATA_DIRINODE   1
-#define FS_METADATA_DIRFILE    2
+#define FS_METADATA_DIRINODE 1
+#define FS_METADATA_DIRFILE 2
 /**
  * Initialize the file system by preloading the superblock and directory.
  */
-void fs_init () {
+void fs_init()
+{
 
   /* This should only be called once, so if it's called a second time, issue a warning. */
-  static block_t* fs_metadata_blocks = NULL;
-  if (fs_metadata_blocks != NULL) {
+  static block_t *fs_metadata_blocks = NULL;
+  if (fs_metadata_blocks != NULL)
+  {
     print("[kernel:] WARNING: fs_init() unexpectedly re-called\n");
     return;
   }
-  
+
   /* Allocate a main memory space to hold the file system metadata. */
-  fs_metadata_blocks = (block_t*)mm_allocate();
-  if (fs_metadata_blocks == NULL) {
+  fs_metadata_blocks = (block_t *)mm_allocate();
+  if (fs_metadata_blocks == NULL)
+  {
     print("[kernel:] Failed allocation for file system metadata\n");
     halt_kernel();
   }
 
   /* Read the superblock. */
-  superblock = (superblock_s*)&fs_metadata_blocks[FS_METADATA_SUPERBLOCK];
-  if (bd_read_block(SUPERBLOCK_BLOCK, (address_t)superblock) < 0) {
+  superblock = (superblock_s *)&fs_metadata_blocks[FS_METADATA_SUPERBLOCK];
+  if (bd_read_block(SUPERBLOCK_BLOCK, (address_t)superblock) < 0)
+  {
     print("[kernel:] Failed to read superblock\n");
     halt_kernel();
   }
 
   /* Read the directory inode. */
-  directory_inode = (inode_s*)&fs_metadata_blocks[FS_METADATA_DIRINODE];
-  if (bd_read_block(superblock->directory_block, (address_t)directory_inode) < 0) {
+  directory_inode = (inode_s *)&fs_metadata_blocks[FS_METADATA_DIRINODE];
+  if (bd_read_block(superblock->directory_block, (address_t)directory_inode) < 0)
+  {
     print("[kernel:] Failed to read directory inode\n");
     halt_kernel();
   }
 
   /* Read the directory file itself. */
-  directory_entries = (directory_entry_s*)&fs_metadata_blocks[FS_METADATA_DIRFILE];
-  int bytes_remaining = MM_BLOCK_SIZE - (2 *  BYTES_PER_BLOCK);
-  if (read_inode_to_buffer((address_t)directory_entries, directory_inode, bytes_remaining) < 0) {
+  directory_entries = (directory_entry_s *)&fs_metadata_blocks[FS_METADATA_DIRFILE];
+  int bytes_remaining = MM_BLOCK_SIZE - (2 * BYTES_PER_BLOCK);
+  if (read_inode_to_buffer((address_t)directory_entries, directory_inode, bytes_remaining) < 0)
+  {
     print("[kernel:] Failed to read directory file\n");
     halt_kernel();
   }
@@ -918,25 +1013,54 @@ void fs_init () {
 } /* fs_init () */
 /* =============================================================================================================================== */
 
-void init_vm() {
-  // create the kernel page table, whose pointer will live in the statics
+void init_vm(){
+  // create the kernel page table, whose pointer will live in the static
+  address_t physical_page = mm_allocate();
+
+  kernel_upt = (pte_t **)physical_page;
+
+  map_page(kernel_upt, (address_t)physical_page, (address_t)physical_page, PTE_SREAD | PTE_SWRITE | PTE_UREAD | PTE_UWRITE);
+
+  // now iterate from 0x1000 to the final page of the last device in the device table, mapping each page to itself with the same permissions
+  // we can get the final page of the last device by looking at the device table, which is an array of device_t structs, and getting the last element's end address
+
+  address_t highest_limit = 0;
+  for (dt_entry_s *entry = (dt_entry_s *)DT_BASE; entry->type != DT_NONE_TYPE; entry++)
+  {
+    if (entry->limit > highest_limit)
+    {
+      highest_limit = entry->limit;
+    }
+  }
+
+  for (address_t addr = 0x1000; addr < highest_limit; addr += MM_BLOCK_SIZE)
+  {
+    map_page(kernel_upt, addr, addr, PTE_SREAD | PTE_SWRITE | PTE_UREAD | PTE_UWRITE);
+  }
+
+  // Now we set the appropriate CSRs (via a stub function) to point to the kernel page table and enable paging.
+  set_kernel_page_table(kernel_upt);
 }
 
 /* =============================================================================================================================== */
 /**
  * Run the initial user program (`init`).
  */
-void run_init () {
+void run_init(){
 
   /* Prepare the file system. */
   fs_init();
 
   /* Call the RUN syscall handler to perform the actual loading and execution of init. */
   int result = do_run(INIT_FILENAME);
-  if (result < 0) {
-    if (result == RUN_ERROR_NO_FILE) {
+  if (result < 0)
+  {
+    if (result == RUN_ERROR_NO_FILE)
+    {
       print("[kernel:] No init.vmx found\n");
-    } else {
+    }
+    else
+    {
       print("[kernel:] Failed to run init\n");
     }
     halt_kernel();

@@ -385,6 +385,13 @@ alarm_handler:
 ### ================================================================================================================================
 
 
+set_kernel_page_table:
+	## Set the kernel page table pointer in the appropriate CSR.
+	csrw		pt,		a0
+	li 		t0, 		0x0C
+	csrs		md,		t0	# Enable virtual addressing
+	ret
+
 	
 ### ================================================================================================================================
 ### Procedure: default_handler
