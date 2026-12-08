@@ -331,6 +331,25 @@ word_t do_print(address_t msg)
 } /* do_print () */
 /* =============================================================================================================================== */
 
+void do_invalid_address(){
+  /*
+#invalid process, exit and deallocate
+  #meow
+  if eai != null{ 
+  /* Deallocate the process's main memory space. */
+  mm_deallocate(current_process->base);
+
+  /* Remove the process from the process list and deallocate its object. */
+  process_s *process = current_process;
+  remove_process(process);
+  deallocate(process);
+} else {
+  #allocate new page to that null page assignment
+}
+*/
+}
+
+
 int getlength(char *filename)
 {
   address_t filename_addr = (address_t)filename + current_process->base;
