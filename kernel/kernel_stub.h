@@ -51,7 +51,7 @@ word_t quantum_expired ();
  * \param cycles The number of cycles in advance of the current clock to which to set the alarm.
  * \return <b>Does not return</b>.
  */
-void userspace_jump (address_t target, address_t stack, address_t base, address_t limit, word_t cycles);
+void userspace_jump (address_t target, address_t stack, address_t upt, word_t cycles);
 
 /**
  * Search the device table for the n-th instance of a particular device type.
