@@ -332,11 +332,10 @@ word_t do_print(address_t msg)
 /* =============================================================================================================================== */
 
 void do_invalid_address(){
-  /*
-#invalid process, exit and deallocate
-  #meow
-  if eai != null{ 
-  /* Deallocate the process's main memory space. */
+//invalid process, exit and deallocate
+  
+  if (eai != NULL){ 
+  //Deallocate the process's main memory space. 
   mm_deallocate(current_process->base);
 
   /* Remove the process from the process list and deallocate its object. */
@@ -344,10 +343,10 @@ void do_invalid_address(){
   remove_process(process);
   deallocate(process);
 } else {
-  #allocate new page to that null page assignment
+  //allocate new page to that null page assignment, its just not mapped yet
 }
-*/
 }
+
 
 
 int getlength(char *filename)
