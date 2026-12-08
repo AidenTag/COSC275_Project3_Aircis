@@ -177,7 +177,7 @@ void cpu_scheduler()
     cycles = 0;
   }
 
-  userspace_jump(current_process->epc, current_process->sp, current_process->base, current_process->limit, cycles);
+  userspace_jump(current_process->epc, current_process->sp, current_process->upt, cycles);
 
 } // cpu_scheduler ()
 /* =============================================================================================================================== */
