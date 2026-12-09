@@ -310,53 +310,65 @@ word_t do_run(char *filename){
     upt[i] = kernel_upt[i];
   }
 
-  /* Allocate main memory for the process. */
-  address_t virtual_page = 0x80000000; // increment by MM_BLOCK_SIZE for each new process
-  address_t physical_page = mm_allocate();
-
-  /* Attempt to read the executable file into the main memory block. */
-  // We loop through the file in chunks of MM_BLOCK_SIZE, reading each chunk into a new block of main memory and mapping it to the process's virtual address space.
-  // LOOP
-
-  /* Create a new process object insert it. */
+  /* Create a new process object. */
   process_s *process = allocate(sizeof(*process));
   if (process == NULL)
   {
-    mm_deallocate(physical_page);
-    // mm_deallocate(base);
     return RUN_ERROR_HEAP_ALLOC;
   }
 
   // use the filename to grab the size of the file.
-  
   int file_length = getlength((char*)filename);
+  if (file_length < 0)
+  {
+    deallocate(process);
+    return RUN_ERROR_NO_FILE;
+  }
+  int num_pages = (file_length + BYTES_PER_PAGE - 1) / BYTES_PER_PAGE;
 
+  // read the whole file into a temporary kernel buffer first.
+  // (the block device copies with DMA, which only understands physical addresses -- kernel addresses are physical)
+  word_t* temp = allocate(num_pages * BYTES_PER_PAGE);
+  if (temp == NULL)
+  {
+    deallocate(process);
+    return RUN_ERROR_HEAP_ALLOC;
+  }
+  int result = read_filename_to_buffer((address_t)temp, filename, file_length);
+  if (result < 0)
+  {
+    deallocate(temp);
+    deallocate(process);
+    return RUN_ERROR_TOO_LARGE;
+  }
 
-  int num_pages = (file_length + MM_BLOCK_SIZE - 1) / MM_BLOCK_SIZE;
-  for (int i=0; i<num_pages; i++){
-    physical_page = mm_allocate();
-    if (physical_page == 0){
+  // copy each page of the file into its own frame, and map that frame at 0x80000000 + i pages
+  for (int i = 0; i < num_pages; i++)
+  {
+    word_t* frame = (word_t*)mm_allocate();
+    if (frame == NULL)
+    {
+      deallocate(temp);
       deallocate(process);
       return RUN_ERROR_MM_ALLOC;
     }
-    map_page(upt, virtual_page + i*MM_BLOCK_SIZE, physical_page, PTE_SREAD | PTE_SWRITE | PTE_UREAD | PTE_UWRITE | PTE_UEXEC);
+    for (int w = 0; w < WORDS_PER_PAGE; w++)
+    {
+      frame[w] = temp[i * WORDS_PER_PAGE + w];
+    }
+    map_page(upt, 0x80000000 + i * BYTES_PER_PAGE, (address_t)frame, PTE_SREAD | PTE_SWRITE | PTE_UREAD | PTE_UWRITE | PTE_UEXEC);
   }
+  deallocate(temp);
 
-  // call set_pt to use the process's upt for reading to memory
-  set_pt(upt);
-  
-  int result = read_filename_to_buffer(virtual_page, filename, file_length);
-
-  set_pt(kernel_upt);
-
-  if (result < 0)
+  // give the process one stack page at the very top of memory.
+  // (it must exist up front: on any interrupt, the CPU saves registers onto this stack)
+  address_t stack_frame = mm_allocate();
+  if (stack_frame == 0)
   {
-    mm_deallocate(physical_page);
-    if (result == FS_NO_SUCH_FILE)
-      return RUN_ERROR_NO_FILE;
-    else
-      return RUN_ERROR_TOO_LARGE;
+    deallocate(process);
+    return RUN_ERROR_MM_ALLOC;
   }
+  map_page(upt, 0xFFFFF000, stack_frame, PTE_SREAD | PTE_SWRITE | PTE_UREAD | PTE_UWRITE);
 
   process->epc = 0x80000000;
   process->sp = 0xFFFFFFFC;
@@ -978,16 +990,18 @@ void fs_init()
     return;
   }
 
-  /* Allocate a main memory space to hold the file system metadata. */
+  /* Each piece gets its own page frame (frames are only 4 KB and are not next to each other). */
   fs_metadata_blocks = (block_t *)mm_allocate();
-  if (fs_metadata_blocks == NULL)
+  superblock        = (superblock_s *)fs_metadata_blocks;
+  directory_inode   = (inode_s *)mm_allocate();
+  directory_entries = (directory_entry_s *)mm_allocate();
+  if (superblock == NULL || directory_inode == NULL || directory_entries == NULL)
   {
     print("[kernel:] Failed allocation for file system metadata\n");
     halt_kernel();
   }
 
   /* Read the superblock. */
-  superblock = (superblock_s *)&fs_metadata_blocks[FS_METADATA_SUPERBLOCK];
   if (bd_read_block(SUPERBLOCK_BLOCK, (address_t)superblock) < 0)
   {
     print("[kernel:] Failed to read superblock\n");
@@ -995,7 +1009,6 @@ void fs_init()
   }
 
   /* Read the directory inode. */
-  directory_inode = (inode_s *)&fs_metadata_blocks[FS_METADATA_DIRINODE];
   if (bd_read_block(superblock->directory_block, (address_t)directory_inode) < 0)
   {
     print("[kernel:] Failed to read directory inode\n");
@@ -1003,9 +1016,7 @@ void fs_init()
   }
 
   /* Read the directory file itself. */
-  directory_entries = (directory_entry_s *)&fs_metadata_blocks[FS_METADATA_DIRFILE];
-  int bytes_remaining = MM_BLOCK_SIZE - (2 * BYTES_PER_BLOCK);
-  if (read_inode_to_buffer((address_t)directory_entries, directory_inode, bytes_remaining) < 0)
+  if (read_inode_to_buffer((address_t)directory_entries, directory_inode, BYTES_PER_PAGE) < 0)
   {
     print("[kernel:] Failed to read directory file\n");
     halt_kernel();
