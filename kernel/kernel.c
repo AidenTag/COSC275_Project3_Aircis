@@ -198,6 +198,62 @@ void do_noop()
 /* =============================================================================================================================== */
 
 /* =============================================================================================================================== */
+void deallocate_pages(pte_t **upt) {
+  for (int i = 0; i < MM_BLOCK_SIZE/sizeof(pte_t); i++){
+    pte_t* lpt = (pte_t*)PAGE_BASE((address_t)upt[i]);
+    if (lpt == NULL) {
+      continue;
+    }
+    for (int j = 0; j < MM_BLOCK_SIZE/sizeof(pte_t); j++){
+      if (lpt[j].physical_page != 0){
+        mm_deallocate(lpt[j].physical_page);
+      }
+    }
+
+  }
+}
+
+int getlength(char *filename)
+{
+  if (filename == NULL)
+  {
+    // We need to grab the number of entries in '/'
+    return directory_inode->length / sizeof(directory_entry_s);
+  }
+  if (string_length(filename, MAX_FILENAME_LENGTH + 1) > MAX_FILENAME_LENGTH)
+  {
+    return -2;
+  }
+
+  block_number_t inode_block = search_directory(filename);
+  if (inode_block == 0)
+    return FS_NO_SUCH_FILE;
+
+  /* Load the inode. */
+  inode_s *inode = allocate(BYTES_PER_BLOCK);
+  if (inode == NULL)
+    return FS_OTHER_FAIL;
+  if (bd_read_block(inode_block, (address_t)inode) < 0)
+  {
+    // ERROR
+    deallocate(inode);
+    return FS_OTHER_FAIL;
+  }
+  int length = inode->length;
+
+  deallocate(inode);
+  inode = NULL;
+
+  print("File: ");
+  print(filename);
+  print("\nLength: ");
+  print_dec(length);
+
+  return length;
+}
+/* =============================================================================================================================== */
+
+/* =============================================================================================================================== */
 /**
  * Perform the EXIT syscall.  Terminate and remove this process, choosing another to become the current process.
  *
@@ -247,7 +303,12 @@ word_t do_run(char *filename){
 
 
   // allocate a new page table for the process
-  pte_t** upt = mm_allocate();
+  pte_t** upt = (pte_t**)mm_allocate();
+
+  // copy the kernel's half (entries 0-511) so the kernel still works while this page table is active
+  for (int i = 0; i < 512; i++) {
+    upt[i] = kernel_upt[i];
+  }
 
   /* Allocate main memory for the process. */
   address_t virtual_page = 0x80000000; // increment by MM_BLOCK_SIZE for each new process
@@ -278,7 +339,7 @@ word_t do_run(char *filename){
       deallocate(process);
       return RUN_ERROR_MM_ALLOC;
     }
-    map_page(upt, virtual_page + i*MM_BLOCK_SIZE, physical_page, PTE_UREAD | PTE_UWRITE | PTE_UEXEC);
+    map_page(upt, virtual_page + i*MM_BLOCK_SIZE, physical_page, PTE_SREAD | PTE_SWRITE | PTE_UREAD | PTE_UWRITE | PTE_UEXEC);
   }
 
   // call set_pt to use the process's upt for reading to memory
@@ -355,61 +416,6 @@ void do_invalid_address(word_t virtual_address){
       return;
     map_page(current_process->upt, virtual_address, physical_page, PTE_UREAD | PTE_UWRITE | PTE_UEXEC);
   }
-}
-
-void deallocate_pages(pte_t **upt) {
-  for (int i = 0; i < MM_BLOCK_SIZE/sizeof(pte_t); i++){
-    pte_t* lpt = (pte_t*)PAGE_BASE((address_t)upt[i]);
-    if (lpt == NULL) {
-      continue;
-    }
-    for (int j = 0; j < MM_BLOCK_SIZE/sizeof(pte_t); j++){
-      if (lpt[j].physical_page != 0){
-        mm_deallocate(lpt[j].physical_page);
-      }
-    }
-    
-  }
-}
-
-int getlength(char *filename)
-{
-  if (filename == NULL)
-  {
-    // We need to grab the number of entries in '/'
-    return directory_inode->length / sizeof(directory_entry_s);
-  }
-  if (string_length(filename, MAX_FILENAME_LENGTH + 1) > MAX_FILENAME_LENGTH)
-  {
-    return -2;
-  }
-
-  block_number_t inode_block = search_directory(filename);
-  if (inode_block == 0)
-    return FS_NO_SUCH_FILE;
-
-  /* Load the inode. */
-  inode_s *inode = allocate(BYTES_PER_BLOCK);
-  if (inode == NULL)
-    return FS_OTHER_FAIL;
-  if (bd_read_block(inode_block, (address_t)inode) < 0)
-  {
-    // ERROR
-    deallocate(inode);
-    return FS_OTHER_FAIL;
-  }
-  int length = inode->length;
-
-  deallocate(inode);
-  inode = NULL;
-
-  print("File: ");
-  print(filename);
-  print("\nLength: ");
-  print_dec(length);
-
-  current_process->epc += 4;
-  return length;
 }
 
 void getdir(filename_t *file_list_buffer)
@@ -888,6 +894,7 @@ void do_syscall(word_t code, word_t arg0, word_t arg1, word_t arg2, word_t arg3,
 
     has_return_value = true;
     result = getlength((char *)arg0);
+    current_process->epc += 4;
   }
   else if (code == SYSCALL_GETDIR)
   {
@@ -1013,8 +1020,6 @@ void init_vm(){
 
   kernel_upt = (pte_t **)physical_page;
 
-  map_page(kernel_upt, (address_t)physical_page, (address_t)physical_page, PTE_SREAD | PTE_SWRITE | PTE_UREAD | PTE_UWRITE);
-
   // now iterate from 0x1000 to the final page of the last device in the device table, mapping each page to itself with the same permissions
   // we can get the final page of the last device by looking at the device table, which is an array of device_t structs, and getting the last element's end address
 
@@ -1029,7 +1034,7 @@ void init_vm(){
 
   for (address_t addr = 0x1000; addr < highest_limit; addr += MM_BLOCK_SIZE)
   {
-    map_page(kernel_upt, addr, addr, PTE_SREAD | PTE_SWRITE | PTE_UREAD | PTE_UWRITE);
+    map_page(kernel_upt, addr, addr, PTE_SREAD | PTE_SWRITE | PTE_SEXEC);
   }
 
   // Now we set the appropriate CSRs (via a stub function) to point to the kernel page table and enable paging.

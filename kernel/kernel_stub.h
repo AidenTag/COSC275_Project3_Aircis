@@ -51,7 +51,13 @@ word_t quantum_expired ();
  * \param cycles The number of cycles in advance of the current clock to which to set the alarm.
  * \return <b>Does not return</b>.
  */
-void userspace_jump (address_t target, address_t stack, address_t upt, word_t cycles);
+void userspace_jump (address_t target, address_t stack, pte_t** upt, word_t cycles);
+
+/** Set the pt CSR to the given page table. */
+void set_pt (pte_t** upt);
+
+/** Set the pt CSR to the kernel's page table and turn on paging. */
+void set_kernel_page_table (pte_t** upt);
 
 /**
  * Search the device table for the n-th instance of a particular device type.

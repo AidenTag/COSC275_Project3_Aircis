@@ -16,7 +16,7 @@
 
 
 ### ================================================================================================================================
-	.Code
+    .Code
 ### ================================================================================================================================
 
 
@@ -24,65 +24,65 @@
 ### ================================================================================================================================
 ### Entry point.
 
-__start:	
-	## Find RAM.  Start the search at the beginning of the device table.
-	lw		t0,		device_table_base			# [t0] dt_current = &device_table[0]
-	lw		s0,		none_device_code			# [s0] none_device_code
-	lw		s1,		RAM_device_code				# [s1] RAM_device_code
-	
+__start:    
+    ## Find RAM.  Start the search at the beginning of the device table.
+    lw        t0,        device_table_base            # [t0] dt_current = &device_table[0]
+    lw        s0,        none_device_code            # [s0] none_device_code
+    lw        s1,        RAM_device_code                # [s1] RAM_device_code
+    
 RAM_search_loop_top:
 
-	## End the search with failure if we've reached the end of the table without finding RAM.
-	lw		t1,		0(t0) 					# [t1] device_code = dt_current->type_code
-	beq		t1,		s0,		RAM_search_failure 	# if (device_code == none_device_code)
+    ## End the search with failure if we've reached the end of the table without finding RAM.
+    lw        t1,        0(t0)                     # [t1] device_code = dt_current->type_code
+    beq        t1,        s0,        RAM_search_failure     # if (device_code == none_device_code)
 
-	## If this entry is RAM, then end the loop successfully.
-	beq		t1,		s1,		RAM_found 		# if (device_code == RAM_device_code)
+    ## If this entry is RAM, then end the loop successfully.
+    beq        t1,        s1,        RAM_found         # if (device_code == RAM_device_code)
 
-	## This entry is not RAM, so advance to the next entry.
-	addi		t0,		t0,		12 			# [t0] dt_current += dt_entry_size
-	j		RAM_search_loop_top
+    ## This entry is not RAM, so advance to the next entry.
+    addi        t0,        t0,        12             # [t0] dt_current += dt_entry_size
+    j        RAM_search_loop_top
 
 RAM_search_failure:
 
-	## Record a code to indicate the error, and then halt.
-	lw		a0,		kernel_error_RAM_not_found
-	halt
+    ## Record a code to indicate the error, and then halt.
+    lw        a0,        kernel_error_RAM_not_found
+    halt
 
 RAM_found:
-	
-	## RAM has been found.  If it is big enough, create a stack.
-	lw		t1,		4(t0) 					# [t1] RAM_base  = dt_RAM->base
-	lw		t2,		8(t0)					# [t2] RAM_limit = dt_RAM->limit
-	sub		t0,		t2,		t1			# [t0] |RAM| = RAM_limit - RAM_base
-	lw		t3,		min_RAM					# [t3] min_RAM
-	blt		t0,		t3,		RAM_too_small		# if (|RAM| < min_RAM) ...
-	lw		t3,		kernel_size				# [t3] ksize
-	add		sp,		t1,		t3			# [sp] klimit = RAM_base + ksize : new stack
-	mv		fp,		sp					# Initialize fp
+    
+    ## RAM has been found.  If it is big enough, create a stack.
+    lw        t1,        4(t0)                     # [t1] RAM_base  = dt_RAM->base
+    lw        t2,        8(t0)                    # [t2] RAM_limit = dt_RAM->limit
+    sub        t0,        t2,        t1            # [t0] |RAM| = RAM_limit - RAM_base
+    lw        t3,        min_RAM                    # [t3] min_RAM
+    blt        t0,        t3,        RAM_too_small        # if (|RAM| < min_RAM) ...
+    lw        t3,        kernel_size                # [t3] ksize
+    add        sp,        t1,        t3            # [sp] klimit = RAM_base + ksize : new stack
+    mv        fp,        sp                    # Initialize fp
 
-	## Copy the RAM and kernel bases and limits to statically allocated spaces.
-	sw		t1,		RAM_base,	t6
-	sw		t2,		RAM_limit,	t6
-	sw		t1,		kernel_base,	t6	
-	sw		sp,		kernel_limit,	t6
+    ## Copy the RAM and kernel bases and limits to statically allocated spaces.
+    sw        t1,        RAM_base,    t6
+    sw        t2,        RAM_limit,    t6
+    sw        t1,        kernel_base,    t6    
+    sw        sp,        kernel_limit,    t6
 
-	## Grab the DMA portal's address for later.
-	lw		t0,		device_table_base			# [t0] device_table_base
-	lw		t0,		8(t0)					# [t0] device_table_limit
-	addi		t0,		t0,		-12			# [t0] DMA_portal_ptr
-	sw		t0,		DMA_portal_ptr,	t6
+    ## Grab the DMA portal's address for later.
+    lw        t0,        device_table_base            # [t0] device_table_base
+    lw        t0,        8(t0)                    # [t0] device_table_limit
+    addi        t0,        t0,        -12            # [t0] DMA_portal_ptr
+    sw        t0,        DMA_portal_ptr,    t6
 
-	## With the stack initialized, call main() to begin booting proper.
-	call		main
+    ## With the stack initialized, call main() to begin booting proper.
+    call        main
 
-	## Wrap up and halt.  Termination code has already been returned by main() in a0.
-	halt
+    ## Wrap up and halt.  Termination code has already been returned by main() in a0.
+    halt
 
 RAM_too_small:
-	## Set an error code and halt.
-	lw		a0,		kernel_error_small_RAM
-	halt
+    ## Set an error code and halt.
+    lw        a0,        kernel_error_small_RAM
+    halt
 ### ================================================================================================================================
 
 
@@ -97,44 +97,44 @@ RAM_too_small:
 
 find_device:
 
-	## Prologue: Initialize the locals.
-	lw		t0,		device_table_base				# current_ptr = dt_base
-	lw		t2,		none_device_code				# none_type
-	
+    ## Prologue: Initialize the locals.
+    lw        t0,        device_table_base                # current_ptr = dt_base
+    lw        t2,        none_device_code                # none_type
+    
 find_device_loop_top:
 
-	## End the search with failure if we've reached the end of the table without finding the device.
-	lw		t1,		0(t0)						# current_type = current_ptr->type
-	beq		t1,		t2,		find_device_loop_failure	# while (current_type == none_type) {
+    ## End the search with failure if we've reached the end of the table without finding the device.
+    lw        t1,        0(t0)                        # current_type = current_ptr->type
+    beq        t1,        t2,        find_device_loop_failure    # while (current_type == none_type) {
 
-	## If this entry matches the device type we seek, then decrement the instance count.  If the instance count hits zero, then
-	## the search ends successfully.
-	bne		t1,		a0,		find_device_continue_loop	#   if (current_type == type) {
-	addi		a1,		a1,		-1				#     instance--
-	beqz		a1,		find_device_loop_success			#     if (instance == 0) break }
-	
-find_device_continue_loop:	
+    ## If this entry matches the device type we seek, then decrement the instance count.  If the instance count hits zero, then
+    ## the search ends successfully.
+    bne        t1,        a0,        find_device_continue_loop    #   if (current_type == type) {
+    addi        a1,        a1,        -1                #     instance--
+    beqz        a1,        find_device_loop_success            #     if (instance == 0) break }
+    
+find_device_continue_loop:    
 
-	## Advance to the next entry.
-	addi		t0,		t0,		12				#   current_ptr++
-	j		find_device_loop_top						# }
+    ## Advance to the next entry.
+    addi        t0,        t0,        12                #   current_ptr++
+    j        find_device_loop_top                        # }
 
 find_device_loop_failure:
 
-	## Set the return value to a null pointer.
-	li		a0,		0						# rv = null
-	j		find_device_return
+    ## Set the return value to a null pointer.
+    li        a0,        0                        # rv = null
+    j        find_device_return
 
 find_device_loop_success:
 
-	## Set the return pointer into the device table that currently points to the given iteration of the given type.
-	mv		a0,		t0						# rv = current_ptr
-	## Fall through...
-	
+    ## Set the return pointer into the device table that currently points to the given iteration of the given type.
+    mv        a0,        t0                        # rv = current_ptr
+    ## Fall through...
+    
 find_device_return:
 
-	## Epilogue: Return
-	ret
+    ## Epilogue: Return
+    ret
 ### ================================================================================================================================
 
 
@@ -152,83 +152,83 @@ find_device_return:
 ###   [s4]: newline_char       -- A copy of the newline character.
 ###   [s5]: cursor_char        -- A copy of the cursor character.
 ###   [s6]: console_width      -- The console's width.
-	
+    
 print:
 
-	## Callee prologue: Push preserved registers.
-	addi		sp,		sp,		-32			# Push & preserve ra / fp / s[1-6]
-	sw		ra,		28(sp)
-	sw		fp,		24(sp)
-	sw		s1,		20(sp)
-	sw		s2,		16(sp)
-	sw		s3,		12(sp)
-	sw		s4,		8(sp)
-	sw		s5,		4(sp)
-	sw		s6,		0(sp)
-	addi		fp,		sp,		32
+    ## Callee prologue: Push preserved registers.
+    addi        sp,        sp,        -32            # Push & preserve ra / fp / s[1-6]
+    sw        ra,        28(sp)
+    sw        fp,        24(sp)
+    sw        s1,        20(sp)
+    sw        s2,        16(sp)
+    sw        s3,        12(sp)
+    sw        s4,        8(sp)
+    sw        s5,        4(sp)
+    sw        s6,        0(sp)
+    addi        fp,        sp,        32
 
-	## Initialize locals.
-	mv		s1,		a0					# current_ptr = str_ptr
-	lw		s2,		console_limit				# console_limit
-	addi		s2,		s2,		-4			# console_buffer_end = console_limit - |word|
-										#   (offset portal)
-	lw		s3,		cursor_column				# cursor_column
-	lb		s4,		newline_char
-	lb		s5,		cursor_char
-	lw		s6,		console_width
+    ## Initialize locals.
+    mv        s1,        a0                    # current_ptr = str_ptr
+    lw        s2,        console_limit                # console_limit
+    addi        s2,        s2,        -4            # console_buffer_end = console_limit - |word|
+                                        #   (offset portal)
+    lw        s3,        cursor_column                # cursor_column
+    lb        s4,        newline_char
+    lb        s5,        cursor_char
+    lw        s6,        console_width
 
-	## Loop through the characters of the given string until the terminating null character is found.
+    ## Loop through the characters of the given string until the terminating null character is found.
 _string_loop_top:
-	lb		t0,		0(s1)					# [t0] current_char = *current_ptr
+    lb        t0,        0(s1)                    # [t0] current_char = *current_ptr
 
-	## The loop should end if this is a null character
-	beqz		t0,		_string_loop_end
+    ## The loop should end if this is a null character
+    beqz        t0,        _string_loop_end
 
-	## Scroll without copying the character if this is a newline.
-	beq		t0,		s4,		_print_scroll_call
+    ## Scroll without copying the character if this is a newline.
+    beq        t0,        s4,        _print_scroll_call
 
-	## Assume that the cursor is in a valid location.  Copy the current character into it.
-	sub		t1,		s2,		s6			# [t0] = console[limit] - width
-	add		t1,		t1,		s3			#      = console[limit] - width + cursor_column
-	sb		t0,		0(t1)					# Display current char @t1.
-	
-	## Advance the cursor, scrolling if necessary.
-	addi		s3,		s3,		1			# cursor_column++
-	blt		s3,		s6,		_print_scroll_end       # Skip scrolling if cursor_column < width
+    ## Assume that the cursor is in a valid location.  Copy the current character into it.
+    sub        t1,        s2,        s6            # [t0] = console[limit] - width
+    add        t1,        t1,        s3            #      = console[limit] - width + cursor_column
+    sb        t0,        0(t1)                    # Display current char @t1.
+    
+    ## Advance the cursor, scrolling if necessary.
+    addi        s3,        s3,        1            # cursor_column++
+    blt        s3,        s6,        _print_scroll_end       # Skip scrolling if cursor_column < width
 
 _print_scroll_call:
-	sw		s3,		cursor_column,	t6			# Store cursor_column
-	call		scroll_console
-	lw		s3,		cursor_column				# Restore cursor_column, which may have changed
+    sw        s3,        cursor_column,    t6            # Store cursor_column
+    call        scroll_console
+    lw        s3,        cursor_column                # Restore cursor_column, which may have changed
 
 _print_scroll_end:
-	## Place the cursor character in its new position.
-	sub		t1,		s2,		s6			# [t1] = console[limit] - width
-	add		t1,		t1,		s3			#      = console[limit] - width + cursor_column
-	sb		s5,		0(t1)					# Display cursor char @t1.
-	
-	## Iterate by advancing to the next character in the string.
-	addi		s1,		s1,		1
-	j		_string_loop_top
+    ## Place the cursor character in its new position.
+    sub        t1,        s2,        s6            # [t1] = console[limit] - width
+    add        t1,        t1,        s3            #      = console[limit] - width + cursor_column
+    sb        s5,        0(t1)                    # Display cursor char @t1.
+    
+    ## Iterate by advancing to the next character in the string.
+    addi        s1,        s1,        1
+    j        _string_loop_top
 
 _string_loop_end:
-	## Callee Epilogue...
-	##   Store cursor_column back into statics.
-	sw		s3,		cursor_column,	t6			# Store cursor_column (static)
-	##   Pop and restore preserved registers, then return.
-	lw		s6,		0(sp)					# Restore & pop fp + s[1-6]
-	lw		s5,		4(sp)
-	lw		s4,		8(sp)
-	lw		s3,		12(sp)
-	lw		s2,		16(sp)
-	lw		s1,		20(sp)
-	lw		fp,		24(sp)
-	lw		ra,		28(sp)
-	addi		sp,		sp,		32
-	ret
+    ## Callee Epilogue...
+    ##   Store cursor_column back into statics.
+    sw        s3,        cursor_column,    t6            # Store cursor_column (static)
+    ##   Pop and restore preserved registers, then return.
+    lw        s6,        0(sp)                    # Restore & pop fp + s[1-6]
+    lw        s5,        4(sp)
+    lw        s4,        8(sp)
+    lw        s3,        12(sp)
+    lw        s2,        16(sp)
+    lw        s1,        20(sp)
+    lw        fp,        24(sp)
+    lw        ra,        28(sp)
+    addi        sp,        sp,        32
+    ret
 ### ================================================================================================================================
 
-	
+    
 
 ### ================================================================================================================================
 ### Procedure: scroll_console
@@ -242,52 +242,52 @@ _string_loop_end:
 ###   [t1]: console_width
 ###   [t2]: console_buffer_begin
 ###   [t3]: cursor_column
-###   [t4]: screen_size	
-	
+###   [t4]: screen_size    
+    
 scroll_console:
 
-	## Initialize locals.
-	lw		t2,		console_base				# console_buffer_begin = console_base
-	lw		t0,		console_limit				# console_limit
-	addi		t0,		t0,		-4			# console_buffer_end = console_limit - |word|
-	                                                                        #   (offset portal)
-	lw		t1,		console_width				# console_width
-	lw		t3,		cursor_column				# cursor_column
-	lw		t4,		console_height				# t4 = console_height
-	mul		t4,		t1,		t4			# screen_size = console_width * console_height
-	
-	## Blank the top line.
-	lw		t5,		device_table_base       	        # t5 = dt_controller_ptr
-	lw		t5,		8(t5)					#    = dt_controller_ptr->limit
-	addi		t5,		t5,		-12			# DMA_portal_ptr = dt_controller_ptr->limit - 3*|word|
-	la		t6,		blank_line				# t6 = &blank_line
-	sw		t6,		0(t5)					# DMA_portal_ptr->src = &blank_line
-	sw		t2,		4(t5)					# DMA_portal_ptr->dst = console_buffer_begin
-	sw		t1,		8(t5)					# DMA_portal_ptr->len = console_width
+    ## Initialize locals.
+    lw        t2,        console_base                # console_buffer_begin = console_base
+    lw        t0,        console_limit                # console_limit
+    addi        t0,        t0,        -4            # console_buffer_end = console_limit - |word|
+                                                                            #   (offset portal)
+    lw        t1,        console_width                # console_width
+    lw        t3,        cursor_column                # cursor_column
+    lw        t4,        console_height                # t4 = console_height
+    mul        t4,        t1,        t4            # screen_size = console_width * console_height
+    
+    ## Blank the top line.
+    lw        t5,        device_table_base                   # t5 = dt_controller_ptr
+    lw        t5,        8(t5)                    #    = dt_controller_ptr->limit
+    addi        t5,        t5,        -12            # DMA_portal_ptr = dt_controller_ptr->limit - 3*|word|
+    la        t6,        blank_line                # t6 = &blank_line
+    sw        t6,        0(t5)                    # DMA_portal_ptr->src = &blank_line
+    sw        t2,        4(t5)                    # DMA_portal_ptr->dst = console_buffer_begin
+    sw        t1,        8(t5)                    # DMA_portal_ptr->len = console_width
 
-	## Clear the cursor if it isn't off the end of the line.
-	beq		t1,		t3,		_scroll_console_update_offset	# Skip if width == cursor_column
-	sub		t5,		t0,		t1			# t5 = console_buffer_end - width
-	add		t5,		t5,		t3			#    = console_buffer_end - width + cursor_column
-	lb		t6,		space_char
-	sb		t6,		0(t5)
+    ## Clear the cursor if it isn't off the end of the line.
+    beq        t1,        t3,        _scroll_console_update_offset    # Skip if width == cursor_column
+    sub        t5,        t0,        t1            # t5 = console_buffer_end - width
+    add        t5,        t5,        t3            #    = console_buffer_end - width + cursor_column
+    lb        t6,        space_char
+    sb        t6,        0(t5)
 
-	## Update the offset, wrapping around if needed.
+    ## Update the offset, wrapping around if needed.
 _scroll_console_update_offset:
-	lw		t6,		0(t0)					# [t6] offset
-	add		t6,		t6,		t1			# offset += column_width
-	rem		t6,		t6,		t4			# offset %= screen_size
-	sw		t6,		0(t0)					# Set offset in console
-	
-	## Reset the cursor at the start of the new line.
-	li		t3,		0					# cursor_column = 0
-	sw		t3,		cursor_column,	t6			# Store cursor_column
-	lb		t6,		cursor_char				# cursor_char
-	sub		t5,		t0,		t1			# t5 = console_buffer_end - width (cursor_column == 0)	
-	sb		t6,		0(t5)
-	
-	## Return.
-	ret
+    lw        t6,        0(t0)                    # [t6] offset
+    add        t6,        t6,        t1            # offset += column_width
+    rem        t6,        t6,        t4            # offset %= screen_size
+    sw        t6,        0(t0)                    # Set offset in console
+    
+    ## Reset the cursor at the start of the new line.
+    li        t3,        0                    # cursor_column = 0
+    sw        t3,        cursor_column,    t6            # Store cursor_column
+    lb        t6,        cursor_char                # cursor_char
+    sub        t5,        t0,        t1            # t5 = console_buffer_end - width (cursor_column == 0)    
+    sb        t6,        0(t5)
+    
+    ## Return.
+    ret
 ### ================================================================================================================================
 
 
@@ -295,13 +295,18 @@ _scroll_console_update_offset:
 ### ================================================================================================================================
 ### Procedure: halt_kernel
 ###   Does not return
-	
+    
 halt_kernel:
-	la		a0,		halting_msg					# Print halting.
-	call		print
-	halt	
+    la        a0,        halting_msg                    # Print halting.
+    call        print
+    halt    
 ### ================================================================================================================================
-	
+    
+
+set_pt:
+   ## Set the page table pointer in the appropriate CSR.
+	csrw        pt,        a0
+	ret
 
 
 ### ================================================================================================================================
@@ -309,32 +314,30 @@ halt_kernel:
 ### Parameters:
 ###   [a0]: target -- The (virtual) address to which to jump.
 ###   [a1]: stack  -- The (virtual) stack pointer for restoration before the jump.
-###   [a2]: base   -- The base physical address of the virtual space.
-###   [a3]: limit  -- The limit physical address of the virtual space.
-###   [a4]: cycles -- The number of cycles until the alarm goes off.
+###   [a2]: upt  -- Physical address of the process's UPT
+###   [a3]: cycles -- The number of cycles until the alarm goes off.
 ### Return value:
 ###   <does not return>
 
 userspace_jump:
 
-	# Load the context and target.
-	csrw		epc,		a0
-	mv		sp,		a1
-	csrw		bs,		a2
-	csrw		lm,		a3
+    # Load the context and target.
+    csrw        epc,        a0
+    mv        sp,        a1
+    csrw        pt,        a2
 
-	# Set the processor to use the alarm.
-	li		t0,		0x10
-	csrs		md,		t0
+    # Set the processor to use the alarm.
+    li        t0,        0x10
+    csrs        md,        t0
 
-	# If the requested cycles are zero, leave the al CSR as-is -- otherwise, set it to the requested number of user-mode cycles.
-	beqz		a4,		userspace_jump_end
-	csrw		al,		a4
+    # If the requested cycles are zero, leave the al CSR as-is -- otherwise, set it to the requested number of user-mode cycles.
+    beqz        a3,        userspace_jump_end
+    csrw        al,        a3
 
-userspace_jump_end:	
-	eret
+userspace_jump_end:    
+    eret
 ### ================================================================================================================================
-	
+    
 
 
 ### ================================================================================================================================
@@ -344,14 +347,14 @@ userspace_jump_end:
 
 quantum_expired:
 
-	csrr		t0,		ck			# t0 = clock
-	csrr		t1,		al			# t1 = alarm
-	sltu		a0,		t1,		t0	# a0 = alarm < clock
-	ret
+    csrr        t0,        ck            # t0 = clock
+    csrr        t1,        al            # t1 = alarm
+    sltu        a0,        t1,        t0    # a0 = alarm < clock
+    ret
 ### ================================================================================================================================
 
 
-	
+    
 ### ================================================================================================================================
 ### Procedure: syscall_handler
 ### Return value:
@@ -359,18 +362,36 @@ quantum_expired:
 
 syscall_handler:
 
-	## Preserve the epc & sp, then reset the stack for the kernel.
-	sw		sp,		preserved_sp,	t6
-	csrr		sp,		epc
-	sw		sp,		preserved_epc, 	t6
-	lw		sp,		kernel_limit
+    ## Preserve the epc & sp, then reset the stack for the kernel.
+    sw        sp,        preserved_sp,    t6
+    csrr        sp,        epc
+    sw        sp,        preserved_epc,     t6
+    lw        sp,        kernel_limit
 
-	## Do the management.
-	call		do_syscall
+    ## Do the management.
+    call        do_syscall
+### ================================================================================================================================
+
+    
+### ================================================================================================================================
+### Procedure: invalid_address_handler
+### Return value:
+###   <does not return>
+
+invalid_address_handler:
+
+    ## Preserve the epc & sp, then reset the stack for the kernel.
+    sw        sp,        preserved_sp,    t6
+    csrr        sp,        epc
+    sw        sp,        preserved_epc,     t6
+    lw        sp,        kernel_limit
+
+    ## Do the management.
+    call        do_invalid_address
 ### ================================================================================================================================
 
 
-	
+    
 ### ================================================================================================================================
 ### Procedure: alarm_handler
 ### Return value:
@@ -378,43 +399,50 @@ syscall_handler:
 
 alarm_handler:
 
-	## Preserve the epc & sp, then reset the stack for the kernel.
-	sw		sp,		preserved_sp,	t6
-	csrr		sp,		epc
-	sw		sp,		preserved_epc, 	t6
-	lw		sp,		kernel_limit
+    ## Preserve the epc & sp, then reset the stack for the kernel.
+    sw        sp,        preserved_sp,    t6
+    csrr        sp,        epc
+    sw        sp,        preserved_epc,     t6
+    lw        sp,        kernel_limit
 
-	## Do the management.
-	call		do_alarm
+    ## Do the management.
+    call        do_alarm
 ### ================================================================================================================================
 
 
-	
+set_kernel_page_table:
+    ## Set the kernel page table pointer in the appropriate CSR.
+    csrw        pt,        a0
+    li         t0,         0x0C
+    csrs        md,        t0    # Enable virtual addressing
+    ret
+
+    
 ### ================================================================================================================================
 ### Procedure: default_handler
 
 default_handler:
 
-	## Preserve the epc & sp, then reset the stack for the kernel.
-	sw		sp,		preserved_sp,	t6
-	csrr		sp,		epc
-	sw		sp,		preserved_epc, 	t6
-	lw		sp,		kernel_limit
+    ## Preserve the epc & sp, then reset the stack for the kernel.
+    sw        sp,        preserved_sp,    t6
+    csrr        sp,        epc
+    sw        sp,        preserved_epc,     t6
+    lw        sp,        kernel_limit
 
-	## Print a message to show that we got here.
-	la		a0,		default_handler_msg
-	call		print
-	
-	## This is a sign something went wrong, so stop and look around.
-	ebreak
+    ## Print a message to show that we got here.
+    la        a0,        default_handler_msg
+    call        print
+    
+    ## This is a sign something went wrong, so stop and look around.
+    ebreak
 
-	## Then halt, because we don't know what to do next.
-	lw		a0,		kernel_error_unmanaged_interrupt
-	call		halt_kernel
+    ## Then halt, because we don't know what to do next.
+    lw        a0,        kernel_error_unmanaged_interrupt
+    call        halt_kernel
 ### ================================================================================================================================
 
 
-	
+    
 ### ================================================================================================================================
 ### Procedure: init_trap_table
 ### Parameters:
@@ -424,27 +452,27 @@ default_handler:
 
 init_trap_table:
 
-	## Set the 13 entries to point to some interrupt handler.
-	la		t0,		default_handler				# t0 = default_handler()
-	la		t1,		syscall_handler				# t1 = syscall_handler()
-	la		t2,		alarm_handler				# t2 = alarm_handler()
-	sw		t0,		0x00(a0)				# tt[INVALID_ADDRESS]      = default_handler()
-	sw		t0,		0x04(a0)				# tt[INVALID_REGISTER]     = default_handler()
-	sw		t0,		0x08(a0)				# tt[BUS_ERROR]            = default_handler()
-	sw		t2,		0x0c(a0)				# tt[CLOCK_ALARM]          = alarm_handler()
-	sw		t0,		0x10(a0)				# tt[DIVIDE_BY_ZERO]       = default_handler()
-	sw		t0,		0x14(a0)				# tt[OVERFLOW]             = default_handler()
-	sw		t0,		0x18(a0)				# tt[INVALID_INSTRUCTION]  = default_handler()
-	sw		t0,		0x1c(a0)				# tt[PERMISSION_VIOLATION] = default_handler()
-	sw		t0,		0x20(a0)				# tt[INVALID_SHIFT_AMOUNT] = default_handler()
-	sw		t1,		0x24(a0)				# tt[SYSTEM_CALL]          = syscall_handler()
-	sw		t0,		0x28(a0)				# tt[SYSTEM_BREAK]         = default_handler()
-	sw		t0,		0x2c(a0)				# tt[INVALID_DEVICE_VALUE] = default_handler()
-	sw		t0,		0x30(a0)				# tt[DEVICE_FAILURE]       = default_handler()
+    ## Set the 13 entries to point to some interrupt handler.
+    la        t0,        default_handler                # t0 = default_handler()
+    la        t1,        syscall_handler                # t1 = syscall_handler()
+    la        t2,        alarm_handler                # t2 = alarm_handler()
+    sw        t0,        0x00(a0)                # tt[INVALID_ADDRESS]      = default_handler()
+    sw        t0,        0x04(a0)                # tt[INVALID_REGISTER]     = default_handler()
+    sw        t0,        0x08(a0)                # tt[BUS_ERROR]            = default_handler()
+    sw        t2,        0x0c(a0)                # tt[CLOCK_ALARM]          = alarm_handler()
+    sw        t0,        0x10(a0)                # tt[DIVIDE_BY_ZERO]       = default_handler()
+    sw        t0,        0x14(a0)                # tt[OVERFLOW]             = default_handler()
+    sw        t0,        0x18(a0)                # tt[INVALID_INSTRUCTION]  = default_handler()
+    sw        t0,        0x1c(a0)                # tt[PERMISSION_VIOLATION] = default_handler()
+    sw        t0,        0x20(a0)                # tt[INVALID_SHIFT_AMOUNT] = default_handler()
+    sw        t1,        0x24(a0)                # tt[SYSTEM_CALL]          = syscall_handler()
+    sw        t0,        0x28(a0)                # tt[SYSTEM_BREAK]         = default_handler()
+    sw        t0,        0x2c(a0)                # tt[INVALID_DEVICE_VALUE] = default_handler()
+    sw        t0,        0x30(a0)                # tt[DEVICE_FAILURE]       = default_handler()
 
-	## Set the TBR to point to the trap table.
-	csrw		tb,		a0					# tb = trap_base
-	ret
+    ## Set the TBR to point to the trap table.
+    csrw        tb,        a0                    # tb = trap_base
+    ret
 ### ================================================================================================================================
 
 
@@ -458,128 +486,125 @@ init_trap_table:
 
 main:
 
-	## Callee prologue
-	addi		sp,		sp,		-8				# Preserve ra / fp
-	sw		ra,		4(sp)
-	sw		fp,		0(sp)
-	addi		fp,		sp,		8
+    ## Callee prologue
+    addi        sp,        sp,        -8                # Preserve ra / fp
+    sw        ra,        4(sp)
+    sw        fp,        0(sp)
+    addi        fp,        sp,        8
 
-	## Call find_device() to get console info.
-	lw		a0,		console_device_code				# arg[0] = console_device_code
-	li		a1,		1						# arg[1] = 1 (first instance)
-	call		find_device							# [a0] rv = dt_console_ptr
-	bnez		a0,		main_with_console				# if (dt_console_ptr == NULL) ...
-	lw		a0,		kernel_error_console_not_found			# Return with failure code
-	halt
+    ## Call find_device() to get console info.
+    lw        a0,        console_device_code                # arg[0] = console_device_code
+    li        a1,        1                        # arg[1] = 1 (first instance)
+    call        find_device                            # [a0] rv = dt_console_ptr
+    bnez        a0,        main_with_console                # if (dt_console_ptr == NULL) ...
+    lw        a0,        kernel_error_console_not_found            # Return with failure code
+    halt
 
 main_with_console:
-	## Copy the console base and limit into statics for later use.
-	lw		t0,		4(a0)						# [t0] dt_console_ptr->base
-	sw		t0,		console_base,		t6
-	lw		t0,		8(a0)						# [t0] dt_console_ptr->limit
-	sw		t0,		console_limit,		t6
-	
-	## Call print() on the banner and attribution.
-	la		a0,		banner_msg					# arg[0] = banner_msg
-	call		print
-	la		a0,		attribution_msg					# arg[0] = attribution_msg
-	call		print
+    ## Copy the console base and limit into statics for later use.
+    lw        t0,        4(a0)                        # [t0] dt_console_ptr->base
+    sw        t0,        console_base,        t6
+    lw        t0,        8(a0)                        # [t0] dt_console_ptr->limit
+    sw        t0,        console_limit,        t6
+    
+    ## Call print() on the banner and attribution.
+    la        a0,        banner_msg                    # arg[0] = banner_msg
+    call        print
+    la        a0,        attribution_msg                    # arg[0] = attribution_msg
+    call        print
 
-	## Call init_trap_table().
-	la		a0,		initializing_tt_msg				# arg[0] = initializing_tt_msg
-	call		print
-	la		a0,		trap_table
-	call		init_trap_table
-	la		a0,		done_msg					# arg[0] = done_msg
-	call		print
-
-	## Turn on virtual addressing.
-	li		t0,		0x4
-	csrs		md,		t0
-	
-	## Call run_programs() to invoke each program ROM in turn.
-	call		run_init
+    ## Call init_trap_table().
+    la        a0,        initializing_tt_msg                # arg[0] = initializing_tt_msg
+    call        print
+    la        a0,        trap_table
+    call        init_trap_table
+    la        a0,        done_msg                    # arg[0] = done_msg
+    call        print
+    
+    call         init_vm
+    ## Call run_programs() to invoke each program ROM in turn.
+    call        run_init
 ### ================================================================================================================================
-	
+    
 
-	
+    
 ### ================================================================================================================================
-	.Numeric
+    .Numeric
 
-	## A special marker that indicates the beginning of the statics.  The value is just a magic cookie, in case any code wants
-	## to check that this is the correct location (with high probability).
-statics_start_marker:	0xdeadcafe
+    ## A special marker that indicates the beginning of the statics.  The value is just a magic cookie, in case any code wants
+    ## to check that this is the correct location (with high probability).
+statics_start_marker:    0xdeadcafe
 
-	## The trap table.  An array of 13 function pointers, to be initialized at runtime.
+    ## The trap table.  An array of 13 function pointers, to be initialized at runtime.
 trap_table:             0
-			0
-			0
-			0
-			0
-			0
-			0
-			0
-			0
-			0
-			0
-			0
-			0
+            0
+            0
+            0
+            0
+            0
+            0
+            0
+            0
+            0
+            0
+            0
+            0
 
-	## Device table location and codes.
-device_table_base:	0x00001000
-none_device_code:	0
-controller_device_code:	1
-ROM_device_code:	2
-RAM_device_code:	3
-console_device_code:	4
-block_device_code:	5
-clock_device_code:	6
-random_device_code:	7
+    ## Device table location and codes.
+device_table_base:    0x00001000
+none_device_code:    0
+controller_device_code:    1
+ROM_device_code:    2
+RAM_device_code:    3
+console_device_code:    4
+block_device_code:    5
+clock_device_code:    6
+random_device_code:    7
 
-	## Error codes.
-kernel_normal_exit:			0xffff0000
-kernel_error_RAM_not_found:		0xffff0001
-kernel_error_small_RAM:			0xffff0002	
-kernel_error_console_not_found:		0xffff0003
-kernel_error_unmanaged_interrupt:	0xffff0004
+    ## Error codes.
+kernel_normal_exit:            0xffff0000
+kernel_error_RAM_not_found:        0xffff0001
+kernel_error_small_RAM:            0xffff0002    
+kernel_error_console_not_found:        0xffff0003
+kernel_error_unmanaged_interrupt:    0xffff0004
 
-	## Constants for printing and console management.
-console_width:		80
-console_height:		24
+    ## Constants for printing and console management.
+console_width:        80
+console_height:        24
 
-	## Other constants.
-min_RAM:		0x40000 # 256 KB = 0x100 KB * 0x400 B/KB
-kernel_size:		0x10000	#  64 KB = 0x20  KB * 0x4   B/KB taken by the kernel.
+    ## Other constants.
+min_RAM:        0x40000 # 256 KB = 0x100 KB * 0x400 B/KB
+kernel_size:        0x10000    #  64 KB = 0x20  KB * 0x4   B/KB taken by the kernel.
 
-	## Statically allocated variables.
-cursor_column:		0	# The column position of the cursor (always on the last row).
-RAM_base:		0
-RAM_limit:		0
-console_base:		0
-console_limit:		0
-kernel_base:		0
-kernel_limit:		0
-DMA_portal_ptr:		0
-preserved_epc:		0	# Space to preserve the epc upon an interrupt.
-preserved_sp:		0	# Space to preserve the sp  upon an interrupt.
+    ## Statically allocated variables.
+cursor_column:        0    # The column position of the cursor (always on the last row).
+RAM_base:        0
+RAM_limit:        0
+console_base:        0
+console_limit:        0
+kernel_base:        0
+kernel_limit:        0
+DMA_portal_ptr:        0
+preserved_epc:        0    # Space to preserve the epc upon an interrupt.
+preserved_sp:        0    # Space to preserve the sp  upon an interrupt.
 ### ================================================================================================================================
 
 
 
 ### ================================================================================================================================
-	.Text
+    .Text
 
-space_char:			" "
-cursor_char:			"_"
-newline_char:			"\n"
-banner_msg:			"Fivish kernel v.2026-03-28\n"
-attribution_msg:		"COSC-275 : Systems-II\n"
-halting_msg:			"[kernel:] Halting..."
-initializing_tt_msg:		"[kernel:] Initializing trap table..."
-default_handler_msg:		"[kernel:] Default handler called.\n"
-done_msg:			"done.\n"
-failed_msg:			"failed!\n"
-blank_line:			"                                                                                "
+space_char:            " "
+cursor_char:            "_"
+newline_char:            "\n"
+banner_msg:            "Fivish kernel v.2026-03-28\n"
+attribution_msg:        "COSC-275 : Systems-II\n"
+halting_msg:            "[kernel:] Halting..."
+initializing_tt_msg:        "[kernel:] Initializing trap table..."
+default_handler_msg:        "[kernel:] Default handler called.\n"
+done_msg:            "done.\n"
+failed_msg:            "failed!\n"
+blank_line:            "                                                                                "
 ### ================================================================================================================================
 
 
@@ -2070,12 +2095,11 @@ kernel_LBB2_3:
 kernel_Lpcrel_hi7:
 	auipc	a0, %hi(%pcrel(current_process))
 	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi7))
-	lw	a3, 0(a0) 
-	lw	a0, 16(a3) 
-	lw	a1, 20(a3) 
-	lw	a2, 8(a3) 
-	lw	a3, 12(a3) 
-	lw	a4, -12(s0) 
+	lw	a2, 0(a0) 
+	lw	a0, 12(a2) 
+	lw	a1, 16(a2) 
+	lw	a2, 8(a2) 
+	lw	a3, -12(s0) 
 	call	userspace_jump 
 	lw	ra, 12(sp) # 4-byte Folded Reload 
 	lw	s0, 8(sp) # 4-byte Folded Reload 
@@ -2105,14 +2129,194 @@ kernel_Lpcrel_hi11:
 	auipc	a0, %hi(%pcrel(current_process))
 	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi11))
 	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
+	lw	a0, 12(a1) 
 	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
+	sw	a0, 12(a1) 
 	lw	ra, 12(sp) # 4-byte Folded Reload 
 	lw	s0, 8(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 16 
 	ret	
 kernel_Lfunc_end3:
+	#	-- End function 
+deallocate_pages:
+	#	%bb.0: 
+	addi	sp, sp, -32 
+	sw	ra, 28(sp) # 4-byte Folded Spill 
+	sw	s0, 24(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 32 
+	sw	a0, -12(s0) 
+	li	a0, 0 
+	sw	a0, -16(s0) 
+	j	kernel_LBB4_1 
+kernel_LBB4_1:
+	#	Child Loop BB4_5 Depth 2 
+	lw	a1, -16(s0) 
+	li	a0, 1023 
+	bltu	a0, a1, kernel_LBB4_12 
+	j	kernel_LBB4_2 
+kernel_LBB4_2:
+	lw	a0, -12(s0) 
+	lw	a1, -16(s0) 
+	slli	a1, a1, 2 
+	add	a0, a0, a1 
+	lw	a0, 0(a0) 
+	lui	a1, 1048575 
+	and	a0, a0, a1 
+	sw	a0, -20(s0) 
+	lw	a0, -20(s0) 
+	bnez	a0, kernel_LBB4_4 
+	j	kernel_LBB4_3 
+kernel_LBB4_3:
+	j	kernel_LBB4_11 
+kernel_LBB4_4:
+	li	a0, 0 
+	sw	a0, -24(s0) 
+	j	kernel_LBB4_5 
+kernel_LBB4_5:
+	#	=> This Inner Loop Header: Depth=2 
+	lw	a1, -24(s0) 
+	li	a0, 1023 
+	bltu	a0, a1, kernel_LBB4_10 
+	j	kernel_LBB4_6 
+kernel_LBB4_6:
+	lw	a0, -20(s0) 
+	lw	a1, -24(s0) 
+	slli	a1, a1, 2 
+	add	a0, a0, a1 
+	lw	a0, 0(a0) 
+	beqz	a0, kernel_LBB4_8 
+	j	kernel_LBB4_7 
+kernel_LBB4_7:
+	lw	a0, -20(s0) 
+	lw	a1, -24(s0) 
+	slli	a1, a1, 2 
+	add	a0, a0, a1 
+	lw	a0, 0(a0) 
+	call	mm_deallocate 
+	j	kernel_LBB4_8 
+kernel_LBB4_8:
+	j	kernel_LBB4_9 
+kernel_LBB4_9:
+	lw	a0, -24(s0) 
+	addi	a0, a0, 1 
+	sw	a0, -24(s0) 
+	j	kernel_LBB4_5 
+kernel_LBB4_10:
+	j	kernel_LBB4_11 
+kernel_LBB4_11:
+	lw	a0, -16(s0) 
+	addi	a0, a0, 1 
+	sw	a0, -16(s0) 
+	j	kernel_LBB4_1 
+kernel_LBB4_12:
+	lw	ra, 28(sp) # 4-byte Folded Reload 
+	lw	s0, 24(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 32 
+	ret	
+kernel_Lfunc_end4:
+	#	-- End function 
+getlength:
+	#	%bb.0: 
+	addi	sp, sp, -32 
+	sw	ra, 28(sp) # 4-byte Folded Spill 
+	sw	s0, 24(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 32 
+	sw	a0, -16(s0) 
+	lw	a0, -16(s0) 
+	bnez	a0, kernel_LBB5_2 
+	j	kernel_LBB5_1 
+kernel_LBB5_1:
+kernel_Lpcrel_hi12:
+	auipc	a0, %hi(%pcrel(directory_inode))
+	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi12))
+	lw	a0, 0(a0) 
+	lw	a0, 0(a0) 
+	srli	a0, a0, 6 
+	sw	a0, -12(s0) 
+	j	kernel_LBB5_11 
+kernel_LBB5_2:
+	lw	a0, -16(s0) 
+	li	a1, 61 
+	sw	a1, -32(s0) # 4-byte Folded Spill 
+	call	string_length 
+	lw	a1, -32(s0) # 4-byte Folded Reload 
+	blt	a0, a1, kernel_LBB5_4 
+	j	kernel_LBB5_3 
+kernel_LBB5_3:
+	li	a0, -2 
+	sw	a0, -12(s0) 
+	j	kernel_LBB5_11 
+kernel_LBB5_4:
+	lw	a0, -16(s0) 
+	call	search_directory 
+	sw	a0, -20(s0) 
+	lw	a0, -20(s0) 
+	bnez	a0, kernel_LBB5_6 
+	j	kernel_LBB5_5 
+kernel_LBB5_5:
+	li	a0, -2 
+	sw	a0, -12(s0) 
+	j	kernel_LBB5_11 
+kernel_LBB5_6:
+	lui	a0, 1 
+	call	allocate 
+	sw	a0, -24(s0) 
+	lw	a0, -24(s0) 
+	bnez	a0, kernel_LBB5_8 
+	j	kernel_LBB5_7 
+kernel_LBB5_7:
+	li	a0, -5 
+	sw	a0, -12(s0) 
+	j	kernel_LBB5_11 
+kernel_LBB5_8:
+	lw	a0, -20(s0) 
+	lw	a1, -24(s0) 
+	call	bd_read_block 
+	bgez	a0, kernel_LBB5_10 
+	j	kernel_LBB5_9 
+kernel_LBB5_9:
+	lw	a0, -24(s0) 
+	call	deallocate 
+	li	a0, -5 
+	sw	a0, -12(s0) 
+	j	kernel_LBB5_11 
+kernel_LBB5_10:
+	lw	a0, -24(s0) 
+	lw	a0, 0(a0) 
+	sw	a0, -28(s0) 
+	lw	a0, -24(s0) 
+	call	deallocate 
+	li	a0, 0 
+	sw	a0, -24(s0) 
+kernel_Lpcrel_hi13:
+	auipc	a0, %hi(%pcrel(kernel_L.str.3))
+	addi	a0, a0, %lo(%larel(kernel_L.str.3,kernel_Lpcrel_hi13))
+	call	print 
+	lw	a0, -16(s0) 
+	call	print 
+kernel_Lpcrel_hi14:
+	auipc	a0, %hi(%pcrel(kernel_L.str.4))
+	addi	a0, a0, %lo(%larel(kernel_L.str.4,kernel_Lpcrel_hi14))
+	call	print 
+	lw	a0, -28(s0) 
+	call	print_dec 
+kernel_Lpcrel_hi15:
+	auipc	a0, %hi(%pcrel(current_process))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi15))
+	lw	a1, 0(a0) 
+	lw	a0, 12(a1) 
+	addi	a0, a0, 4 
+	sw	a0, 12(a1) 
+	lw	a0, -28(s0) 
+	sw	a0, -12(s0) 
+	j	kernel_LBB5_11 
+kernel_LBB5_11:
+	lw	a0, -12(s0) 
+	lw	ra, 28(sp) # 4-byte Folded Reload 
+	lw	s0, 24(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 32 
+	ret	
+kernel_Lfunc_end5:
 	#	-- End function 
 do_exit:
 	#	%bb.0: 
@@ -2121,31 +2325,31 @@ do_exit:
 	sw	s0, 24(sp) # 4-byte Folded Spill 
 	addi	s0, sp, 32 
 	sw	a0, -12(s0) 
-kernel_Lpcrel_hi12:
-	auipc	a0, %hi(%pcrel(kernel_L.str.3))
-	addi	a0, a0, %lo(%larel(kernel_L.str.3,kernel_Lpcrel_hi12))
+kernel_Lpcrel_hi16:
+	auipc	a0, %hi(%pcrel(kernel_L.str.5))
+	addi	a0, a0, %lo(%larel(kernel_L.str.5,kernel_Lpcrel_hi16))
 	call	print 
-kernel_Lpcrel_hi13:
+kernel_Lpcrel_hi17:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi13))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi17))
 	sw	a0, -20(s0) # 4-byte Folded Spill 
 	lw	a0, 0(a0) 
-	lw	a0, 24(a0) 
+	lw	a0, 20(a0) 
 	call	print_dec 
-kernel_Lpcrel_hi14:
-	auipc	a0, %hi(%pcrel(kernel_L.str.4))
-	addi	a0, a0, %lo(%larel(kernel_L.str.4,kernel_Lpcrel_hi14))
+kernel_Lpcrel_hi18:
+	auipc	a0, %hi(%pcrel(kernel_L.str.6))
+	addi	a0, a0, %lo(%larel(kernel_L.str.6,kernel_Lpcrel_hi18))
 	call	print 
 	lw	a0, -12(s0) 
 	call	print_dec 
-kernel_Lpcrel_hi15:
+kernel_Lpcrel_hi19:
 	auipc	a0, %hi(%pcrel(kernel_L.str.2))
-	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi15))
+	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi19))
 	call	print 
 	lw	a0, -20(s0) # 4-byte Folded Reload 
 	lw	a0, 0(a0) 
 	lw	a0, 8(a0) 
-	call	mm_deallocate 
+	call	deallocate_pages 
 	lw	a0, -20(s0) # 4-byte Folded Reload 
 	lw	a0, 0(a0) 
 	sw	a0, -16(s0) 
@@ -2157,130 +2361,174 @@ kernel_Lpcrel_hi15:
 	lw	s0, 24(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 32 
 	ret	
-kernel_Lfunc_end4:
+kernel_Lfunc_end6:
 	#	-- End function 
 do_run:
 	#	%bb.0: 
-	addi	sp, sp, -32 
-	sw	ra, 28(sp) # 4-byte Folded Spill 
-	sw	s0, 24(sp) # 4-byte Folded Spill 
-	addi	s0, sp, 32 
+	addi	sp, sp, -48 
+	sw	ra, 44(sp) # 4-byte Folded Spill 
+	sw	s0, 40(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 48 
 	sw	a0, -16(s0) 
-kernel_Lpcrel_hi16:
-	auipc	a0, %hi(%pcrel(kernel_L.str.5))
-	addi	a0, a0, %lo(%larel(kernel_L.str.5,kernel_Lpcrel_hi16))
+kernel_Lpcrel_hi20:
+	auipc	a0, %hi(%pcrel(kernel_L.str.7))
+	addi	a0, a0, %lo(%larel(kernel_L.str.7,kernel_Lpcrel_hi20))
 	call	print 
-	#APP	
-	ebreak	
-	#NO_APP	
 	lw	a0, -16(s0) 
 	call	print 
-kernel_Lpcrel_hi17:
+kernel_Lpcrel_hi21:
 	auipc	a0, %hi(%pcrel(kernel_L.str.2))
-	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi17))
+	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi21))
 	call	print 
-kernel_Lpcrel_hi18:
+kernel_Lpcrel_hi22:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi18))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi22))
 	lw	a0, 0(a0) 
-	beqz	a0, kernel_LBB5_2 
-	j	kernel_LBB5_1 
-kernel_LBB5_1:
-kernel_Lpcrel_hi19:
+	beqz	a0, kernel_LBB7_2 
+	j	kernel_LBB7_1 
+kernel_LBB7_1:
+kernel_Lpcrel_hi23:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi19))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi23))
 	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
+	lw	a0, 12(a1) 
 	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
-	j	kernel_LBB5_2 
-kernel_LBB5_2:
+	sw	a0, 12(a1) 
+	j	kernel_LBB7_2 
+kernel_LBB7_2:
 	call	mm_allocate 
 	sw	a0, -20(s0) 
-	lw	a0, -20(s0) 
-	bnez	a0, kernel_LBB5_4 
-	j	kernel_LBB5_3 
-kernel_LBB5_3:
-	li	a0, -3 
-	sw	a0, -12(s0) 
-	j	kernel_LBB5_11 
-kernel_LBB5_4:
-	lw	a0, -20(s0) 
-	lw	a1, -16(s0) 
-	lui	a2, 16 
-	call	read_filename_to_buffer 
+	lui	a0, 524288 
 	sw	a0, -24(s0) 
-	lw	a0, -24(s0) 
-	bgez	a0, kernel_LBB5_8 
-	j	kernel_LBB5_5 
-kernel_LBB5_5:
-	lw	a0, -20(s0) 
-	call	mm_deallocate 
-	lw	a0, -24(s0) 
-	li	a1, -2 
-	bne	a0, a1, kernel_LBB5_7 
-	j	kernel_LBB5_6 
-kernel_LBB5_6:
-	li	a0, -1 
-	sw	a0, -12(s0) 
-	j	kernel_LBB5_11 
-kernel_LBB5_7:
-	li	a0, -4 
-	sw	a0, -12(s0) 
-	j	kernel_LBB5_11 
-kernel_LBB5_8:
-	li	a0, 88 
-	call	allocate 
+	call	mm_allocate 
 	sw	a0, -28(s0) 
+	li	a0, 84 
+	call	allocate 
+	sw	a0, -32(s0) 
+	lw	a0, -32(s0) 
+	bnez	a0, kernel_LBB7_4 
+	j	kernel_LBB7_3 
+kernel_LBB7_3:
 	lw	a0, -28(s0) 
-	bnez	a0, kernel_LBB5_10 
-	j	kernel_LBB5_9 
-kernel_LBB5_9:
-	lw	a0, -20(s0) 
 	call	mm_deallocate 
 	li	a0, -2 
 	sw	a0, -12(s0) 
-	j	kernel_LBB5_11 
-kernel_LBB5_10:
-	lw	a1, -28(s0) 
-	li	a0, 0 
-	sw	a0, 16(a1) 
-	lw	a0, -28(s0) 
-	lui	a1, 16 
-	sw	a1, 20(a0) 
-kernel_Lpcrel_hi20:
-	auipc	a0, %hi(%pcrel(next_process_ID))
-	addi	a3, a0, %lo(%larel(next_process_ID,kernel_Lpcrel_hi20))
-	lw	a0, 0(a3) 
-	addi	a2, a0, 1 
-	sw	a2, 0(a3) 
-	lw	a2, -28(s0) 
-	sw	a0, 24(a2) 
-	lw	a0, -20(s0) 
-	lw	a2, -28(s0) 
-	sw	a0, 8(a2) 
-	lw	a0, -20(s0) 
+	j	kernel_LBB7_15 
+kernel_LBB7_4:
+	lw	a0, -16(s0) 
+	call	getlength 
+	sw	a0, -36(s0) 
+	lw	a0, -36(s0) 
+	lui	a1, 1 
+	addi	a1, a1, -1 
 	add	a0, a0, a1 
-	lw	a1, -28(s0) 
-	sw	a0, 12(a1) 
+	srai	a1, a0, 31 
+	srli	a1, a1, 20 
+	add	a0, a0, a1 
+	srai	a0, a0, 12 
+	sw	a0, -40(s0) 
+	li	a0, 0 
+	sw	a0, -44(s0) 
+	j	kernel_LBB7_5 
+kernel_LBB7_5:
+	lw	a0, -44(s0) 
+	lw	a1, -40(s0) 
+	bge	a0, a1, kernel_LBB7_10 
+	j	kernel_LBB7_6 
+kernel_LBB7_6:
+	call	mm_allocate 
+	sw	a0, -28(s0) 
 	lw	a0, -28(s0) 
-	addi	a0, a0, 28 
+	bnez	a0, kernel_LBB7_8 
+	j	kernel_LBB7_7 
+kernel_LBB7_7:
+	lw	a0, -32(s0) 
+	call	deallocate 
+	li	a0, -3 
+	sw	a0, -12(s0) 
+	j	kernel_LBB7_15 
+kernel_LBB7_8:
+	lw	a0, -20(s0) 
+	lw	a1, -24(s0) 
+	lw	a2, -44(s0) 
+	slli	a2, a2, 12 
+	add	a1, a1, a2 
+	lw	a2, -28(s0) 
+	li	a3, 224 
+	call	map_page 
+	j	kernel_LBB7_9 
+kernel_LBB7_9:
+	lw	a0, -44(s0) 
+	addi	a0, a0, 1 
+	sw	a0, -44(s0) 
+	j	kernel_LBB7_5 
+kernel_LBB7_10:
+	lw	a0, -20(s0) 
+	call	set_pt 
+	lw	a0, -24(s0) 
+	lw	a1, -16(s0) 
+	lw	a2, -36(s0) 
+	call	read_filename_to_buffer 
+	sw	a0, -48(s0) 
+kernel_Lpcrel_hi24:
+	auipc	a0, %hi(%pcrel(kernel_upt))
+	addi	a0, a0, %lo(%larel(kernel_upt,kernel_Lpcrel_hi24))
+	lw	a0, 0(a0) 
+	call	set_pt 
+	lw	a0, -48(s0) 
+	bgez	a0, kernel_LBB7_14 
+	j	kernel_LBB7_11 
+kernel_LBB7_11:
+	lw	a0, -28(s0) 
+	call	mm_deallocate 
+	lw	a0, -48(s0) 
+	li	a1, -2 
+	bne	a0, a1, kernel_LBB7_13 
+	j	kernel_LBB7_12 
+kernel_LBB7_12:
+	li	a0, -1 
+	sw	a0, -12(s0) 
+	j	kernel_LBB7_15 
+kernel_LBB7_13:
+	li	a0, -4 
+	sw	a0, -12(s0) 
+	j	kernel_LBB7_15 
+kernel_LBB7_14:
+	lw	a1, -32(s0) 
+	lui	a0, 524288 
+	sw	a0, 12(a1) 
+	lw	a1, -32(s0) 
+	li	a0, -4 
+	sw	a0, 16(a1) 
+kernel_Lpcrel_hi25:
+	auipc	a0, %hi(%pcrel(next_process_ID))
+	addi	a2, a0, %lo(%larel(next_process_ID,kernel_Lpcrel_hi25))
+	lw	a0, 0(a2) 
+	addi	a1, a0, 1 
+	sw	a1, 0(a2) 
+	lw	a1, -32(s0) 
+	sw	a0, 20(a1) 
+	lw	a0, -20(s0) 
+	lw	a1, -32(s0) 
+	sw	a0, 8(a1) 
+	lw	a0, -32(s0) 
+	addi	a0, a0, 24 
 	lw	a1, -16(s0) 
 	li	a2, 60 
 	call	string_copy 
-	lw	a0, -28(s0) 
+	lw	a0, -32(s0) 
 	call	insert_process 
-	lw	a0, -28(s0) 
-	lw	a0, 24(a0) 
+	lw	a0, -32(s0) 
+	lw	a0, 20(a0) 
 	sw	a0, -12(s0) 
-	j	kernel_LBB5_11 
-kernel_LBB5_11:
+	j	kernel_LBB7_15 
+kernel_LBB7_15:
 	lw	a0, -12(s0) 
-	lw	ra, 28(sp) # 4-byte Folded Reload 
-	lw	s0, 24(sp) # 4-byte Folded Reload 
-	addi	sp, sp, 32 
+	lw	ra, 44(sp) # 4-byte Folded Reload 
+	lw	s0, 40(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 48 
 	ret	
-kernel_Lfunc_end5:
+kernel_Lfunc_end7:
 	#	-- End function 
 do_print:
 	#	%bb.0: 
@@ -2288,171 +2536,111 @@ do_print:
 	sw	ra, 12(sp) # 4-byte Folded Spill 
 	sw	s0, 8(sp) # 4-byte Folded Spill 
 	addi	s0, sp, 16 
-	sw	a0, -16(s0) 
-	lw	a0, -16(s0) 
-kernel_Lpcrel_hi21:
-	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi21))
-	lw	a2, 0(a1) 
-	lw	a2, 8(a2) 
-	add	a0, a0, a2 
-	sw	a0, -16(s0) 
-	lw	a0, -16(s0) 
-	lw	a1, 0(a1) 
-	lw	a1, 12(a1) 
-	bltu	a0, a1, kernel_LBB6_2 
-	j	kernel_LBB6_1 
-kernel_LBB6_1:
-	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB6_3 
-kernel_LBB6_2:
-	lw	a0, -16(s0) 
-	call	print 
-kernel_Lpcrel_hi22:
-	auipc	a0, %hi(%pcrel(kernel_L.str.2))
-	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi22))
-	call	print 
-kernel_Lpcrel_hi23:
-	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi23))
-	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
-	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
-	li	a0, 0 
-	sw	a0, -12(s0) 
-	j	kernel_LBB6_3 
-kernel_LBB6_3:
 	lw	a0, -12(s0) 
+	call	print 
+kernel_Lpcrel_hi26:
+	auipc	a0, %hi(%pcrel(kernel_L.str.2))
+	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi26))
+	call	print 
+kernel_Lpcrel_hi27:
+	auipc	a0, %hi(%pcrel(current_process))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi27))
+	lw	a1, 0(a0) 
+	lw	a0, 12(a1) 
+	addi	a0, a0, 4 
+	sw	a0, 12(a1) 
+	li	a0, 0 
 	lw	ra, 12(sp) # 4-byte Folded Reload 
 	lw	s0, 8(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 16 
 	ret	
-kernel_Lfunc_end6:
+kernel_Lfunc_end8:
 	#	-- End function 
-getlength:
+do_invalid_address:
 	#	%bb.0: 
 	addi	sp, sp, -48 
 	sw	ra, 44(sp) # 4-byte Folded Spill 
 	sw	s0, 40(sp) # 4-byte Folded Spill 
 	addi	s0, sp, 48 
+	sw	a0, -12(s0) 
+	lw	a0, -12(s0) 
+	srli	a0, a0, 22 
 	sw	a0, -16(s0) 
-	lw	a0, -16(s0) 
-kernel_Lpcrel_hi24:
-	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi24))
-	lw	a2, 0(a1) 
-	lw	a2, 8(a2) 
-	add	a0, a0, a2 
+	lw	a0, -12(s0) 
+	slli	a0, a0, 10 
+	srli	a0, a0, 22 
 	sw	a0, -20(s0) 
-	lw	a0, -20(s0) 
-	lw	a1, 0(a1) 
-	lw	a1, 12(a1) 
-	bltu	a0, a1, kernel_LBB7_2 
-	j	kernel_LBB7_1 
-kernel_LBB7_1:
-	li	a0, -1 
-	sw	a0, -12(s0) 
-	j	kernel_LBB7_13 
-kernel_LBB7_2:
-	lw	a0, -20(s0) 
-	sw	a0, -16(s0) 
-	lw	a0, -16(s0) 
-	bnez	a0, kernel_LBB7_4 
-	j	kernel_LBB7_3 
-kernel_LBB7_3:
-kernel_Lpcrel_hi25:
-	auipc	a0, %hi(%pcrel(directory_inode))
-	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi25))
-	lw	a0, 0(a0) 
-	lw	a0, 0(a0) 
-	srli	a0, a0, 6 
-	sw	a0, -12(s0) 
-	j	kernel_LBB7_13 
-kernel_LBB7_4:
-	lw	a0, -16(s0) 
-	li	a1, 61 
-	sw	a1, -36(s0) # 4-byte Folded Spill 
-	call	string_length 
-	lw	a1, -36(s0) # 4-byte Folded Reload 
-	blt	a0, a1, kernel_LBB7_6 
-	j	kernel_LBB7_5 
-kernel_LBB7_5:
-	li	a0, -2 
-	sw	a0, -12(s0) 
-	j	kernel_LBB7_13 
-kernel_LBB7_6:
-	lw	a0, -16(s0) 
-	call	search_directory 
-	sw	a0, -24(s0) 
-	lw	a0, -24(s0) 
-	bnez	a0, kernel_LBB7_8 
-	j	kernel_LBB7_7 
-kernel_LBB7_7:
-	li	a0, -2 
-	sw	a0, -12(s0) 
-	j	kernel_LBB7_13 
-kernel_LBB7_8:
-	lui	a0, 1 
-	call	allocate 
-	sw	a0, -28(s0) 
-	lw	a0, -28(s0) 
-	bnez	a0, kernel_LBB7_10 
-	j	kernel_LBB7_9 
-kernel_LBB7_9:
-	li	a0, -5 
-	sw	a0, -12(s0) 
-	j	kernel_LBB7_13 
-kernel_LBB7_10:
-	lw	a0, -24(s0) 
-	lw	a1, -28(s0) 
-	call	bd_read_block 
-	bgez	a0, kernel_LBB7_12 
-	j	kernel_LBB7_11 
-kernel_LBB7_11:
-	lw	a0, -28(s0) 
-	call	deallocate 
-	li	a0, -5 
-	sw	a0, -12(s0) 
-	j	kernel_LBB7_13 
-kernel_LBB7_12:
-	lw	a0, -28(s0) 
-	lw	a0, 0(a0) 
-	sw	a0, -32(s0) 
-	lw	a0, -28(s0) 
-	call	deallocate 
-	li	a0, 0 
-	sw	a0, -28(s0) 
-kernel_Lpcrel_hi26:
-	auipc	a0, %hi(%pcrel(kernel_L.str.6))
-	addi	a0, a0, %lo(%larel(kernel_L.str.6,kernel_Lpcrel_hi26))
-	call	print 
-	lw	a0, -16(s0) 
-	call	print 
-kernel_Lpcrel_hi27:
-	auipc	a0, %hi(%pcrel(kernel_L.str.7))
-	addi	a0, a0, %lo(%larel(kernel_L.str.7,kernel_Lpcrel_hi27))
-	call	print 
-	lw	a0, -32(s0) 
-	call	print_dec 
 kernel_Lpcrel_hi28:
 	auipc	a0, %hi(%pcrel(current_process))
 	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi28))
-	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
-	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
+	lw	a0, 0(a0) 
+	lw	a0, 8(a0) 
+	lw	a1, -16(s0) 
+	slli	a1, a1, 2 
+	add	a0, a0, a1 
+	lw	a0, 0(a0) 
+	sw	a0, -24(s0) 
+	lw	a0, -24(s0) 
+	lui	a1, 1048575 
+	and	a0, a0, a1 
+	sw	a0, -28(s0) 
+	lw	a0, -24(s0) 
+	beqz	a0, kernel_LBB9_3 
+	j	kernel_LBB9_1 
+kernel_LBB9_1:
+	lw	a0, -28(s0) 
+	lw	a1, -20(s0) 
+	slli	a1, a1, 2 
+	add	a0, a0, a1 
+	lw	a0, 0(a0) 
+	beqz	a0, kernel_LBB9_3 
+	j	kernel_LBB9_2 
+kernel_LBB9_2:
+kernel_Lpcrel_hi29:
+	auipc	a0, %hi(%pcrel(current_process))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi29))
+	sw	a0, -40(s0) # 4-byte Folded Spill 
+	lw	a0, 0(a0) 
+	lw	a0, 8(a0) 
+	call	deallocate_pages 
+	lw	a0, -40(s0) # 4-byte Folded Reload 
+	lw	a0, 0(a0) 
+	sw	a0, -32(s0) 
 	lw	a0, -32(s0) 
-	sw	a0, -12(s0) 
-	j	kernel_LBB7_13 
-kernel_LBB7_13:
-	lw	a0, -12(s0) 
+	call	remove_process 
+	lw	a0, -32(s0) 
+	call	deallocate 
+	lw	a0, -40(s0) # 4-byte Folded Reload 
+	lw	a0, 0(a0) 
+	lw	a0, 8(a0) 
+	call	mm_deallocate 
+	j	kernel_LBB9_6 
+kernel_LBB9_3:
+	call	mm_allocate 
+	sw	a0, -36(s0) 
+	lw	a0, -36(s0) 
+	bnez	a0, kernel_LBB9_5 
+	j	kernel_LBB9_4 
+kernel_LBB9_4:
+	j	kernel_LBB9_6 
+kernel_LBB9_5:
+kernel_Lpcrel_hi30:
+	auipc	a0, %hi(%pcrel(current_process))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi30))
+	lw	a0, 0(a0) 
+	lw	a0, 8(a0) 
+	lw	a1, -12(s0) 
+	lw	a2, -36(s0) 
+	li	a3, 224 
+	call	map_page 
+	j	kernel_LBB9_6 
+kernel_LBB9_6:
 	lw	ra, 44(sp) # 4-byte Folded Reload 
 	lw	s0, 40(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 48 
 	ret	
-kernel_Lfunc_end7:
+kernel_Lfunc_end9:
 	#	-- End function 
 getdir:
 	#	%bb.0: 
@@ -2462,65 +2650,65 @@ getdir:
 	addi	s0, sp, 32 
 	sw	a0, -12(s0) 
 	lw	a0, -12(s0) 
-	bnez	a0, kernel_LBB8_2 
-	j	kernel_LBB8_1 
-kernel_LBB8_1:
-	j	kernel_LBB8_7 
-kernel_LBB8_2:
-kernel_Lpcrel_hi29:
+	bnez	a0, kernel_LBB10_2 
+	j	kernel_LBB10_1 
+kernel_LBB10_1:
+	j	kernel_LBB10_7 
+kernel_LBB10_2:
+kernel_Lpcrel_hi31:
 	auipc	a0, %hi(%pcrel(directory_inode))
-	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi29))
+	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi31))
 	lw	a0, 0(a0) 
 	lw	a0, 0(a0) 
 	srli	a0, a0, 6 
 	sw	a0, -16(s0) 
 	li	a0, 0 
 	sw	a0, -20(s0) 
-	j	kernel_LBB8_3 
-kernel_LBB8_3:
+	j	kernel_LBB10_3 
+kernel_LBB10_3:
 	lw	a0, -20(s0) 
 	lw	a1, -16(s0) 
-	bge	a0, a1, kernel_LBB8_6 
-	j	kernel_LBB8_4 
-kernel_LBB8_4:
+	bge	a0, a1, kernel_LBB10_6 
+	j	kernel_LBB10_4 
+kernel_LBB10_4:
 	lw	a0, -12(s0) 
 	lw	a2, -20(s0) 
 	slli	a1, a2, 2 
 	slli	a2, a2, 6 
 	sub	a1, a2, a1 
 	add	a0, a0, a1 
-kernel_Lpcrel_hi30:
+kernel_Lpcrel_hi32:
 	auipc	a1, %hi(%pcrel(directory_entries))
-	addi	a1, a1, %lo(%larel(directory_entries,kernel_Lpcrel_hi30))
+	addi	a1, a1, %lo(%larel(directory_entries,kernel_Lpcrel_hi32))
 	lw	a1, 0(a1) 
 	add	a1, a1, a2 
 	addi	a1, a1, 4 
 	li	a2, 60 
 	call	string_copy 
-	j	kernel_LBB8_5 
-kernel_LBB8_5:
+	j	kernel_LBB10_5 
+kernel_LBB10_5:
 	lw	a0, -20(s0) 
 	addi	a0, a0, 1 
 	sw	a0, -20(s0) 
-	j	kernel_LBB8_3 
-kernel_LBB8_6:
-kernel_Lpcrel_hi31:
+	j	kernel_LBB10_3 
+kernel_LBB10_6:
+kernel_Lpcrel_hi33:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi31))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi33))
 	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
+	lw	a0, 12(a1) 
 	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
+	sw	a0, 12(a1) 
 	lw	a0, -12(s0) 
 	lw	a1, -16(s0) 
 	call	print_array 
-	j	kernel_LBB8_7 
-kernel_LBB8_7:
+	j	kernel_LBB10_7 
+kernel_LBB10_7:
 	lw	ra, 28(sp) # 4-byte Folded Reload 
 	lw	s0, 24(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 32 
 	ret	
-kernel_Lfunc_end8:
+kernel_Lfunc_end10:
 	#	-- End function 
 read:
 	#	%bb.0: 
@@ -2532,140 +2720,100 @@ read:
 	sw	a1, -20(s0) 
 	sw	a2, -24(s0) 
 	sw	a3, -28(s0) 
-kernel_Lpcrel_hi32:
-	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi32))
-	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
-	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
-	lw	a0, -16(s0) 
-	bnez	a0, kernel_LBB9_2 
-	j	kernel_LBB9_1 
-kernel_LBB9_1:
-	li	a0, -1 
-	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_2:
-	lw	a0, -28(s0) 
-	bnez	a0, kernel_LBB9_4 
-	j	kernel_LBB9_3 
-kernel_LBB9_3:
-	li	a0, -4 
-	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_4:
-	lw	a0, -16(s0) 
-kernel_Lpcrel_hi33:
-	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi33))
-	lw	a2, 0(a1) 
-	lw	a2, 8(a2) 
-	add	a0, a0, a2 
-	sw	a0, -32(s0) 
-	lw	a0, -32(s0) 
-	lw	a1, 0(a1) 
-	lw	a1, 12(a1) 
-	bltu	a0, a1, kernel_LBB9_6 
-	j	kernel_LBB9_5 
-kernel_LBB9_5:
-	li	a0, -1 
-	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_6:
-	lw	a0, -32(s0) 
-	sw	a0, -16(s0) 
-	lw	a0, -28(s0) 
 kernel_Lpcrel_hi34:
-	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi34))
-	lw	a2, 0(a1) 
-	lw	a2, 8(a2) 
-	add	a0, a0, a2 
-	sw	a0, -36(s0) 
-	lw	a0, -36(s0) 
-	lw	a1, 0(a1) 
-	lw	a1, 12(a1) 
-	bltu	a0, a1, kernel_LBB9_8 
-	j	kernel_LBB9_7 
-kernel_LBB9_7:
+	auipc	a0, %hi(%pcrel(current_process))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi34))
+	lw	a1, 0(a0) 
+	lw	a0, 12(a1) 
+	addi	a0, a0, 4 
+	sw	a0, 12(a1) 
+	lw	a0, -16(s0) 
+	bnez	a0, kernel_LBB11_2 
+	j	kernel_LBB11_1 
+kernel_LBB11_1:
+	li	a0, -1 
+	sw	a0, -12(s0) 
+	j	kernel_LBB11_21 
+kernel_LBB11_2:
+	lw	a0, -28(s0) 
+	bnez	a0, kernel_LBB11_4 
+	j	kernel_LBB11_3 
+kernel_LBB11_3:
 	li	a0, -4 
 	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_8:
-	lw	a0, -36(s0) 
-	sw	a0, -28(s0) 
+	j	kernel_LBB11_21 
+kernel_LBB11_4:
 	lw	a0, -16(s0) 
 	li	a1, 61 
-	sw	a1, -60(s0) # 4-byte Folded Spill 
+	sw	a1, -52(s0) # 4-byte Folded Spill 
 	call	string_length 
-	lw	a1, -60(s0) # 4-byte Folded Reload 
-	blt	a0, a1, kernel_LBB9_10 
-	j	kernel_LBB9_9 
-kernel_LBB9_9:
+	lw	a1, -52(s0) # 4-byte Folded Reload 
+	blt	a0, a1, kernel_LBB11_6 
+	j	kernel_LBB11_5 
+kernel_LBB11_5:
 	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_10:
+	j	kernel_LBB11_21 
+kernel_LBB11_6:
 	lw	a0, -16(s0) 
 	call	search_directory 
-	sw	a0, -40(s0) 
-	lw	a0, -40(s0) 
-	bnez	a0, kernel_LBB9_12 
-	j	kernel_LBB9_11 
-kernel_LBB9_11:
+	sw	a0, -32(s0) 
+	lw	a0, -32(s0) 
+	bnez	a0, kernel_LBB11_8 
+	j	kernel_LBB11_7 
+kernel_LBB11_7:
 	li	a0, -2 
 	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_12:
+	j	kernel_LBB11_21 
+kernel_LBB11_8:
 	lui	a0, 1 
 	call	allocate 
-	sw	a0, -44(s0) 
-	lw	a0, -44(s0) 
-	bnez	a0, kernel_LBB9_14 
-	j	kernel_LBB9_13 
-kernel_LBB9_13:
+	sw	a0, -36(s0) 
+	lw	a0, -36(s0) 
+	bnez	a0, kernel_LBB11_10 
+	j	kernel_LBB11_9 
+kernel_LBB11_9:
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_14:
-	lw	a0, -40(s0) 
-	lw	a1, -44(s0) 
+	j	kernel_LBB11_21 
+kernel_LBB11_10:
+	lw	a0, -32(s0) 
+	lw	a1, -36(s0) 
 	call	bd_read_block 
-	bgez	a0, kernel_LBB9_16 
-	j	kernel_LBB9_15 
-kernel_LBB9_15:
-	lw	a0, -44(s0) 
+	bgez	a0, kernel_LBB11_12 
+	j	kernel_LBB11_11 
+kernel_LBB11_11:
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_16:
-	lw	a0, -44(s0) 
+	j	kernel_LBB11_21 
+kernel_LBB11_12:
+	lw	a0, -36(s0) 
 	lw	a0, 0(a0) 
-	sw	a0, -48(s0) 
+	sw	a0, -40(s0) 
 	lw	a0, -20(s0) 
-	bltz	a0, kernel_LBB9_19 
-	j	kernel_LBB9_17 
-kernel_LBB9_17:
+	bltz	a0, kernel_LBB11_15 
+	j	kernel_LBB11_13 
+kernel_LBB11_13:
 	lw	a0, -24(s0) 
-	bltz	a0, kernel_LBB9_19 
-	j	kernel_LBB9_18 
-kernel_LBB9_18:
+	bltz	a0, kernel_LBB11_15 
+	j	kernel_LBB11_14 
+kernel_LBB11_14:
 	lw	a0, -20(s0) 
 	lw	a1, -24(s0) 
 	add	a1, a0, a1 
-	lw	a0, -48(s0) 
-	bge	a0, a1, kernel_LBB9_20 
-	j	kernel_LBB9_19 
-kernel_LBB9_19:
-	lw	a0, -44(s0) 
+	lw	a0, -40(s0) 
+	bge	a0, a1, kernel_LBB11_16 
+	j	kernel_LBB11_15 
+kernel_LBB11_15:
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -3 
 	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_20:
-	lw	a0, -48(s0) 
+	j	kernel_LBB11_21 
+kernel_LBB11_16:
+	lw	a0, -40(s0) 
 	lui	a1, 1 
 	addi	a1, a1, -1 
 	add	a0, a0, a1 
@@ -2673,37 +2821,37 @@ kernel_LBB9_20:
 	srli	a1, a1, 20 
 	add	a0, a0, a1 
 	srai	a0, a0, 12 
-	sw	a0, -52(s0) 
-	lw	a0, -52(s0) 
+	sw	a0, -44(s0) 
+	lw	a0, -44(s0) 
 	slli	a0, a0, 12 
 	call	allocate 
-	sw	a0, -56(s0) 
-	lw	a0, -56(s0) 
-	bnez	a0, kernel_LBB9_22 
-	j	kernel_LBB9_21 
-kernel_LBB9_21:
-	lw	a0, -44(s0) 
+	sw	a0, -48(s0) 
+	lw	a0, -48(s0) 
+	bnez	a0, kernel_LBB11_18 
+	j	kernel_LBB11_17 
+kernel_LBB11_17:
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_22:
-	lw	a0, -56(s0) 
-	lw	a1, -44(s0) 
-	lw	a2, -48(s0) 
+	j	kernel_LBB11_21 
+kernel_LBB11_18:
+	lw	a0, -48(s0) 
+	lw	a1, -36(s0) 
+	lw	a2, -40(s0) 
 	call	read_inode_to_buffer 
-	bgez	a0, kernel_LBB9_24 
-	j	kernel_LBB9_23 
-kernel_LBB9_23:
-	lw	a0, -56(s0) 
+	bgez	a0, kernel_LBB11_20 
+	j	kernel_LBB11_19 
+kernel_LBB11_19:
+	lw	a0, -48(s0) 
 	call	deallocate 
-	lw	a0, -44(s0) 
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_24:
-	lw	a0, -56(s0) 
+	j	kernel_LBB11_21 
+kernel_LBB11_20:
+	lw	a0, -48(s0) 
 	lw	a1, -20(s0) 
 	add	a0, a0, a1 
 kernel_Lpcrel_hi35:
@@ -2717,27 +2865,27 @@ kernel_Lpcrel_hi35:
 	lw	a0, -24(s0) 
 	lw	a1, 0(a1) 
 	sw	a0, 8(a1) 
-	lw	a0, -56(s0) 
+	lw	a0, -48(s0) 
 	call	deallocate 
-	lw	a0, -44(s0) 
+	lw	a0, -36(s0) 
 	call	deallocate 
 	lw	a0, -24(s0) 
 	sw	a0, -12(s0) 
-	j	kernel_LBB9_25 
-kernel_LBB9_25:
+	j	kernel_LBB11_21 
+kernel_LBB11_21:
 	lw	a0, -12(s0) 
 	lw	ra, 60(sp) # 4-byte Folded Reload 
 	lw	s0, 56(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 64 
 	ret	
-kernel_Lfunc_end9:
+kernel_Lfunc_end11:
 	#	-- End function 
 write:
 	#	%bb.0: 
-	addi	sp, sp, -96 
-	sw	ra, 92(sp) # 4-byte Folded Spill 
-	sw	s0, 88(sp) # 4-byte Folded Spill 
-	addi	s0, sp, 96 
+	addi	sp, sp, -80 
+	sw	ra, 76(sp) # 4-byte Folded Spill 
+	sw	s0, 72(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 80 
 	sw	a0, -16(s0) 
 	sw	a1, -20(s0) 
 	sw	a2, -24(s0) 
@@ -2746,129 +2894,89 @@ kernel_Lpcrel_hi36:
 	auipc	a0, %hi(%pcrel(current_process))
 	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi36))
 	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
+	lw	a0, 12(a1) 
 	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
+	sw	a0, 12(a1) 
 	lw	a0, -16(s0) 
-	bnez	a0, kernel_LBB10_2 
-	j	kernel_LBB10_1 
-kernel_LBB10_1:
+	bnez	a0, kernel_LBB12_2 
+	j	kernel_LBB12_1 
+kernel_LBB12_1:
 	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_2:
+	j	kernel_LBB12_43 
+kernel_LBB12_2:
 	lw	a0, -28(s0) 
-	bnez	a0, kernel_LBB10_4 
-	j	kernel_LBB10_3 
-kernel_LBB10_3:
+	bnez	a0, kernel_LBB12_4 
+	j	kernel_LBB12_3 
+kernel_LBB12_3:
 	li	a0, -4 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_4:
-	lw	a0, -16(s0) 
-kernel_Lpcrel_hi37:
-	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi37))
-	lw	a2, 0(a1) 
-	lw	a2, 8(a2) 
-	add	a0, a0, a2 
-	sw	a0, -32(s0) 
-	lw	a0, -32(s0) 
-	lw	a1, 0(a1) 
-	lw	a1, 12(a1) 
-	bltu	a0, a1, kernel_LBB10_6 
-	j	kernel_LBB10_5 
-kernel_LBB10_5:
-	li	a0, -1 
-	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_6:
-	lw	a0, -32(s0) 
-	sw	a0, -16(s0) 
-	lw	a0, -28(s0) 
-kernel_Lpcrel_hi38:
-	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi38))
-	lw	a2, 0(a1) 
-	lw	a2, 8(a2) 
-	add	a0, a0, a2 
-	sw	a0, -36(s0) 
-	lw	a0, -36(s0) 
-	lw	a1, 0(a1) 
-	lw	a1, 12(a1) 
-	bltu	a0, a1, kernel_LBB10_8 
-	j	kernel_LBB10_7 
-kernel_LBB10_7:
-	li	a0, -4 
-	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_8:
-	lw	a0, -36(s0) 
-	sw	a0, -28(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_4:
 	lw	a0, -16(s0) 
 	li	a1, 61 
-	sw	a1, -84(s0) # 4-byte Folded Spill 
+	sw	a1, -76(s0) # 4-byte Folded Spill 
 	call	string_length 
-	lw	a1, -84(s0) # 4-byte Folded Reload 
-	blt	a0, a1, kernel_LBB10_10 
-	j	kernel_LBB10_9 
-kernel_LBB10_9:
+	lw	a1, -76(s0) # 4-byte Folded Reload 
+	blt	a0, a1, kernel_LBB12_6 
+	j	kernel_LBB12_5 
+kernel_LBB12_5:
 	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_10:
+	j	kernel_LBB12_43 
+kernel_LBB12_6:
 	lw	a0, -16(s0) 
 	call	search_directory 
-	sw	a0, -40(s0) 
-	lw	a0, -40(s0) 
-	bnez	a0, kernel_LBB10_12 
-	j	kernel_LBB10_11 
-kernel_LBB10_11:
+	sw	a0, -32(s0) 
+	lw	a0, -32(s0) 
+	bnez	a0, kernel_LBB12_8 
+	j	kernel_LBB12_7 
+kernel_LBB12_7:
 	li	a0, -2 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_12:
+	j	kernel_LBB12_43 
+kernel_LBB12_8:
 	lui	a0, 1 
 	call	allocate 
-	sw	a0, -44(s0) 
-	lw	a0, -44(s0) 
-	bnez	a0, kernel_LBB10_14 
-	j	kernel_LBB10_13 
-kernel_LBB10_13:
+	sw	a0, -36(s0) 
+	lw	a0, -36(s0) 
+	bnez	a0, kernel_LBB12_10 
+	j	kernel_LBB12_9 
+kernel_LBB12_9:
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_14:
-	lw	a0, -40(s0) 
-	lw	a1, -44(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_10:
+	lw	a0, -32(s0) 
+	lw	a1, -36(s0) 
 	call	bd_read_block 
-	bgez	a0, kernel_LBB10_16 
-	j	kernel_LBB10_15 
-kernel_LBB10_15:
-	lw	a0, -44(s0) 
+	bgez	a0, kernel_LBB12_12 
+	j	kernel_LBB12_11 
+kernel_LBB12_11:
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_16:
-	lw	a0, -44(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_12:
+	lw	a0, -36(s0) 
 	lw	a0, 0(a0) 
-	sw	a0, -48(s0) 
+	sw	a0, -40(s0) 
 	lw	a0, -20(s0) 
-	bltz	a0, kernel_LBB10_18 
-	j	kernel_LBB10_17 
-kernel_LBB10_17:
+	bltz	a0, kernel_LBB12_14 
+	j	kernel_LBB12_13 
+kernel_LBB12_13:
 	lw	a0, -24(s0) 
-	bgez	a0, kernel_LBB10_19 
-	j	kernel_LBB10_18 
-kernel_LBB10_18:
-	lw	a0, -44(s0) 
+	bgez	a0, kernel_LBB12_15 
+	j	kernel_LBB12_14 
+kernel_LBB12_14:
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -3 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_19:
-	lw	a0, -48(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_15:
+	lw	a0, -40(s0) 
 	lui	a1, 1 
 	addi	a1, a1, -1 
 	add	a0, a0, a1 
@@ -2876,43 +2984,43 @@ kernel_LBB10_19:
 	srli	a1, a1, 20 
 	add	a0, a0, a1 
 	srai	a0, a0, 12 
-	sw	a0, -52(s0) 
-	lw	a0, -52(s0) 
+	sw	a0, -44(s0) 
+	lw	a0, -44(s0) 
 	slli	a0, a0, 12 
 	call	allocate 
-	sw	a0, -56(s0) 
-	lw	a0, -56(s0) 
-	bnez	a0, kernel_LBB10_21 
-	j	kernel_LBB10_20 
-kernel_LBB10_20:
-	lw	a0, -44(s0) 
+	sw	a0, -48(s0) 
+	lw	a0, -48(s0) 
+	bnez	a0, kernel_LBB12_17 
+	j	kernel_LBB12_16 
+kernel_LBB12_16:
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_21:
-	lw	a0, -56(s0) 
-	lw	a1, -44(s0) 
-	lw	a2, -48(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_17:
+	lw	a0, -48(s0) 
+	lw	a1, -36(s0) 
+	lw	a2, -40(s0) 
 	call	read_inode_to_buffer 
-	bgez	a0, kernel_LBB10_23 
-	j	kernel_LBB10_22 
-kernel_LBB10_22:
-	lw	a0, -56(s0) 
+	bgez	a0, kernel_LBB12_19 
+	j	kernel_LBB12_18 
+kernel_LBB12_18:
+	lw	a0, -48(s0) 
 	call	deallocate 
-	lw	a0, -44(s0) 
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_23:
+	j	kernel_LBB12_43 
+kernel_LBB12_19:
 	lw	a0, -24(s0) 
 	lw	a1, -20(s0) 
 	add	a1, a0, a1 
-	lw	a0, -48(s0) 
-	bge	a0, a1, kernel_LBB10_38 
-	j	kernel_LBB10_24 
-kernel_LBB10_24:
+	lw	a0, -40(s0) 
+	bge	a0, a1, kernel_LBB12_34 
+	j	kernel_LBB12_20 
+kernel_LBB12_20:
 	lw	a0, -20(s0) 
 	lw	a1, -24(s0) 
 	add	a1, a0, a1 
@@ -2923,110 +3031,110 @@ kernel_LBB10_24:
 	srli	a2, a2, 20 
 	add	a1, a1, a2 
 	srai	a1, a1, 12 
-	lw	a2, -52(s0) 
+	lw	a2, -44(s0) 
 	sub	a1, a1, a2 
-	sw	a1, -60(s0) 
+	sw	a1, -52(s0) 
 	lw	a1, -20(s0) 
 	lw	a2, -24(s0) 
 	add	a1, a1, a2 
-	sw	a1, -48(s0) 
-	lw	a1, -48(s0) 
-	lw	a2, -44(s0) 
+	sw	a1, -40(s0) 
+	lw	a1, -40(s0) 
+	lw	a2, -36(s0) 
 	sw	a1, 0(a2) 
-kernel_Lpcrel_hi39:
+kernel_Lpcrel_hi37:
 	auipc	a1, %hi(%pcrel(superblock))
-	addi	a1, a1, %lo(%larel(superblock,kernel_Lpcrel_hi39))
+	addi	a1, a1, %lo(%larel(superblock,kernel_Lpcrel_hi37))
 	lw	a1, 0(a1) 
 	lw	a1, 8(a1) 
-	sw	a1, -64(s0) 
+	sw	a1, -56(s0) 
 	call	allocate 
+	sw	a0, -60(s0) 
+	lw	a0, -60(s0) 
+	bnez	a0, kernel_LBB12_22 
+	j	kernel_LBB12_21 
+kernel_LBB12_21:
+	lw	a0, -36(s0) 
+	call	deallocate 
+	li	a0, -5 
+	sw	a0, -12(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_22:
+	lw	a0, -56(s0) 
+	lw	a1, -60(s0) 
+	call	bd_read_block 
+	bgez	a0, kernel_LBB12_24 
+	j	kernel_LBB12_23 
+kernel_LBB12_23:
+	lw	a0, -36(s0) 
+	call	deallocate 
+	lw	a0, -60(s0) 
+	call	deallocate 
+	li	a0, -5 
+	sw	a0, -12(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_24:
+	li	a0, 0 
+	sw	a0, -64(s0) 
+	j	kernel_LBB12_25 
+kernel_LBB12_25:
+	lw	a0, -64(s0) 
+	lw	a1, -52(s0) 
+	bge	a0, a1, kernel_LBB12_31 
+	j	kernel_LBB12_26 
+kernel_LBB12_26:
+kernel_Lpcrel_hi38:
+	auipc	a0, %hi(%pcrel(superblock))
+	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi38))
+	lw	a0, 0(a0) 
+	lw	a1, -60(s0) 
+	call	alloc_block 
 	sw	a0, -68(s0) 
 	lw	a0, -68(s0) 
-	bnez	a0, kernel_LBB10_26 
-	j	kernel_LBB10_25 
-kernel_LBB10_25:
-	lw	a0, -44(s0) 
+	bnez	a0, kernel_LBB12_28 
+	j	kernel_LBB12_27 
+kernel_LBB12_27:
+	lw	a0, -36(s0) 
+	call	deallocate 
+	lw	a0, -60(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_26:
-	lw	a0, -64(s0) 
-	lw	a1, -68(s0) 
-	call	bd_read_block 
-	bgez	a0, kernel_LBB10_28 
-	j	kernel_LBB10_27 
-kernel_LBB10_27:
-	lw	a0, -44(s0) 
-	call	deallocate 
+	j	kernel_LBB12_43 
+kernel_LBB12_28:
 	lw	a0, -68(s0) 
-	call	deallocate 
-	li	a0, -5 
-	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_28:
-	li	a0, 0 
-	sw	a0, -72(s0) 
-	j	kernel_LBB10_29 
-kernel_LBB10_29:
-	lw	a0, -72(s0) 
-	lw	a1, -60(s0) 
-	bge	a0, a1, kernel_LBB10_35 
-	j	kernel_LBB10_30 
-kernel_LBB10_30:
-kernel_Lpcrel_hi40:
-	auipc	a0, %hi(%pcrel(superblock))
-	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi40))
-	lw	a0, 0(a0) 
-	lw	a1, -68(s0) 
-	call	alloc_block 
-	sw	a0, -76(s0) 
-	lw	a0, -76(s0) 
-	bnez	a0, kernel_LBB10_32 
-	j	kernel_LBB10_31 
-kernel_LBB10_31:
-	lw	a0, -44(s0) 
-	call	deallocate 
-	lw	a0, -68(s0) 
-	call	deallocate 
-	li	a0, -5 
-	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_32:
-	lw	a0, -76(s0) 
-	lw	a1, -44(s0) 
-	lw	a2, -52(s0) 
-	lw	a3, -72(s0) 
+	lw	a1, -36(s0) 
+	lw	a2, -44(s0) 
+	lw	a3, -64(s0) 
 	add	a2, a2, a3 
 	slli	a2, a2, 2 
 	add	a1, a1, a2 
 	sw	a0, 32(a1) 
-	j	kernel_LBB10_33 
-kernel_LBB10_33:
-	j	kernel_LBB10_34 
-kernel_LBB10_34:
-	lw	a0, -72(s0) 
-	addi	a0, a0, 1 
-	sw	a0, -72(s0) 
-	j	kernel_LBB10_29 
-kernel_LBB10_35:
+	j	kernel_LBB12_29 
+kernel_LBB12_29:
+	j	kernel_LBB12_30 
+kernel_LBB12_30:
 	lw	a0, -64(s0) 
-	lw	a1, -68(s0) 
+	addi	a0, a0, 1 
+	sw	a0, -64(s0) 
+	j	kernel_LBB12_25 
+kernel_LBB12_31:
+	lw	a0, -56(s0) 
+	lw	a1, -60(s0) 
 	call	bd_write_block 
-	bgez	a0, kernel_LBB10_37 
-	j	kernel_LBB10_36 
-kernel_LBB10_36:
-	lw	a0, -44(s0) 
+	bgez	a0, kernel_LBB12_33 
+	j	kernel_LBB12_32 
+kernel_LBB12_32:
+	lw	a0, -36(s0) 
 	call	deallocate 
-	lw	a0, -68(s0) 
+	lw	a0, -60(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_37:
-	lw	a0, -68(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_33:
+	lw	a0, -60(s0) 
 	call	deallocate 
-	lw	a0, -48(s0) 
+	lw	a0, -40(s0) 
 	lui	a1, 1 
 	addi	a1, a1, -1 
 	add	a0, a0, a1 
@@ -3034,16 +3142,16 @@ kernel_LBB10_37:
 	srli	a1, a1, 20 
 	add	a0, a0, a1 
 	srai	a0, a0, 12 
-	sw	a0, -52(s0) 
-	j	kernel_LBB10_38 
-kernel_LBB10_38:
+	sw	a0, -44(s0) 
+	j	kernel_LBB12_34 
+kernel_LBB12_34:
 	lw	a0, -28(s0) 
-kernel_Lpcrel_hi41:
+kernel_Lpcrel_hi39:
 	auipc	a1, %hi(%pcrel(DMA_portal_ptr))
-	addi	a1, a1, %lo(%larel(DMA_portal_ptr,kernel_Lpcrel_hi41))
+	addi	a1, a1, %lo(%larel(DMA_portal_ptr,kernel_Lpcrel_hi39))
 	lw	a2, 0(a1) 
 	sw	a0, 0(a2) 
-	lw	a0, -56(s0) 
+	lw	a0, -48(s0) 
 	lw	a2, -20(s0) 
 	add	a0, a0, a2 
 	lw	a2, 0(a1) 
@@ -3052,303 +3160,283 @@ kernel_Lpcrel_hi41:
 	lw	a1, 0(a1) 
 	sw	a0, 8(a1) 
 	li	a0, 0 
-	sw	a0, -80(s0) 
-	j	kernel_LBB10_39 
-kernel_LBB10_39:
-	lw	a0, -80(s0) 
-	lw	a1, -52(s0) 
-	bge	a0, a1, kernel_LBB10_44 
-	j	kernel_LBB10_40 
-kernel_LBB10_40:
-	lw	a0, -44(s0) 
-	lw	a2, -80(s0) 
+	sw	a0, -72(s0) 
+	j	kernel_LBB12_35 
+kernel_LBB12_35:
+	lw	a0, -72(s0) 
+	lw	a1, -44(s0) 
+	bge	a0, a1, kernel_LBB12_40 
+	j	kernel_LBB12_36 
+kernel_LBB12_36:
+	lw	a0, -36(s0) 
+	lw	a2, -72(s0) 
 	slli	a1, a2, 2 
 	add	a0, a0, a1 
 	lw	a0, 32(a0) 
-	lw	a1, -56(s0) 
+	lw	a1, -48(s0) 
 	slli	a2, a2, 12 
 	add	a1, a1, a2 
 	call	bd_write_block 
-	bgez	a0, kernel_LBB10_42 
-	j	kernel_LBB10_41 
-kernel_LBB10_41:
-	lw	a0, -56(s0) 
+	bgez	a0, kernel_LBB12_38 
+	j	kernel_LBB12_37 
+kernel_LBB12_37:
+	lw	a0, -48(s0) 
 	call	deallocate 
-	lw	a0, -44(s0) 
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_42:
-	j	kernel_LBB10_43 
-kernel_LBB10_43:
-	lw	a0, -80(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_38:
+	j	kernel_LBB12_39 
+kernel_LBB12_39:
+	lw	a0, -72(s0) 
 	addi	a0, a0, 1 
-	sw	a0, -80(s0) 
-	j	kernel_LBB10_39 
-kernel_LBB10_44:
-	lw	a0, -40(s0) 
-	lw	a1, -44(s0) 
+	sw	a0, -72(s0) 
+	j	kernel_LBB12_35 
+kernel_LBB12_40:
+	lw	a0, -32(s0) 
+	lw	a1, -36(s0) 
 	call	bd_write_block 
-	bgez	a0, kernel_LBB10_46 
-	j	kernel_LBB10_45 
-kernel_LBB10_45:
-	lw	a0, -44(s0) 
+	bgez	a0, kernel_LBB12_42 
+	j	kernel_LBB12_41 
+kernel_LBB12_41:
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_46:
-	lw	a0, -56(s0) 
+	j	kernel_LBB12_43 
+kernel_LBB12_42:
+	lw	a0, -48(s0) 
 	call	deallocate 
-	lw	a0, -44(s0) 
+	lw	a0, -36(s0) 
 	call	deallocate 
 	lw	a0, -24(s0) 
 	sw	a0, -12(s0) 
-	j	kernel_LBB10_47 
-kernel_LBB10_47:
+	j	kernel_LBB12_43 
+kernel_LBB12_43:
 	lw	a0, -12(s0) 
-	lw	ra, 92(sp) # 4-byte Folded Reload 
-	lw	s0, 88(sp) # 4-byte Folded Reload 
-	addi	sp, sp, 96 
+	lw	ra, 76(sp) # 4-byte Folded Reload 
+	lw	s0, 72(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 80 
 	ret	
-kernel_Lfunc_end10:
+kernel_Lfunc_end12:
 	#	-- End function 
 create:
 	#	%bb.0: 
-	addi	sp, sp, -64 
-	sw	ra, 60(sp) # 4-byte Folded Spill 
-	sw	s0, 56(sp) # 4-byte Folded Spill 
-	addi	s0, sp, 64 
+	addi	sp, sp, -48 
+	sw	ra, 44(sp) # 4-byte Folded Spill 
+	sw	s0, 40(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 48 
 	sw	a0, -16(s0) 
-kernel_Lpcrel_hi42:
+kernel_Lpcrel_hi40:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi42))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi40))
 	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
+	lw	a0, 12(a1) 
 	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
+	sw	a0, 12(a1) 
 	lw	a0, -16(s0) 
-	bnez	a0, kernel_LBB11_2 
-	j	kernel_LBB11_1 
-kernel_LBB11_1:
+	bnez	a0, kernel_LBB13_2 
+	j	kernel_LBB13_1 
+kernel_LBB13_1:
 	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_2:
-	lw	a0, -16(s0) 
-kernel_Lpcrel_hi43:
-	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi43))
-	lw	a2, 0(a1) 
-	lw	a2, 8(a2) 
-	add	a0, a0, a2 
-	sw	a0, -20(s0) 
-	lw	a0, -20(s0) 
-	lw	a1, 0(a1) 
-	lw	a1, 12(a1) 
-	bltu	a0, a1, kernel_LBB11_4 
-	j	kernel_LBB11_3 
-kernel_LBB11_3:
-	li	a0, -1 
-	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_4:
-	lw	a0, -20(s0) 
-	sw	a0, -16(s0) 
+	j	kernel_LBB13_23 
+kernel_LBB13_2:
 	lw	a0, -16(s0) 
 	li	a1, 61 
-	sw	a1, -48(s0) # 4-byte Folded Spill 
+	sw	a1, -44(s0) # 4-byte Folded Spill 
 	call	string_length 
-	lw	a1, -48(s0) # 4-byte Folded Reload 
-	blt	a0, a1, kernel_LBB11_6 
-	j	kernel_LBB11_5 
-kernel_LBB11_5:
+	lw	a1, -44(s0) # 4-byte Folded Reload 
+	blt	a0, a1, kernel_LBB13_4 
+	j	kernel_LBB13_3 
+kernel_LBB13_3:
 	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_6:
+	j	kernel_LBB13_23 
+kernel_LBB13_4:
 	lw	a0, -16(s0) 
 	call	search_directory 
-	sw	a0, -24(s0) 
-	lw	a0, -24(s0) 
-	beqz	a0, kernel_LBB11_8 
-	j	kernel_LBB11_7 
-kernel_LBB11_7:
+	sw	a0, -20(s0) 
+	lw	a0, -20(s0) 
+	beqz	a0, kernel_LBB13_6 
+	j	kernel_LBB13_5 
+kernel_LBB13_5:
 	li	a0, -2 
 	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_8:
+	j	kernel_LBB13_23 
+kernel_LBB13_6:
+	lui	a0, 1 
+	call	allocate 
+	sw	a0, -24(s0) 
+	lw	a0, -24(s0) 
+	bnez	a0, kernel_LBB13_8 
+	j	kernel_LBB13_7 
+kernel_LBB13_7:
+	li	a0, -5 
+	sw	a0, -12(s0) 
+	j	kernel_LBB13_23 
+kernel_LBB13_8:
 	lui	a0, 1 
 	call	allocate 
 	sw	a0, -28(s0) 
 	lw	a0, -28(s0) 
-	bnez	a0, kernel_LBB11_10 
-	j	kernel_LBB11_9 
-kernel_LBB11_9:
+	bnez	a0, kernel_LBB13_10 
+	j	kernel_LBB13_9 
+kernel_LBB13_9:
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_10:
-	lui	a0, 1 
-	call	allocate 
-	sw	a0, -32(s0) 
-	lw	a0, -32(s0) 
-	bnez	a0, kernel_LBB11_12 
-	j	kernel_LBB11_11 
-kernel_LBB11_11:
-	li	a0, -5 
-	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_12:
-	lw	a1, -32(s0) 
+	j	kernel_LBB13_23 
+kernel_LBB13_10:
+	lw	a1, -28(s0) 
 	li	a0, 0 
 	sw	a0, 0(a1) 
-	lw	a1, -32(s0) 
+	lw	a1, -28(s0) 
 	li	a0, 1 
 	sw	a0, 4(a1) 
-kernel_Lpcrel_hi44:
+kernel_Lpcrel_hi41:
 	auipc	a0, %hi(%pcrel(superblock))
-	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi44))
+	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi41))
 	lw	a0, 0(a0) 
 	lw	a0, 8(a0) 
-	sw	a0, -36(s0) 
-	lw	a0, -28(s0) 
-	bnez	a0, kernel_LBB11_14 
-	j	kernel_LBB11_13 
-kernel_LBB11_13:
-	lw	a0, -32(s0) 
-	call	deallocate 
-	li	a0, -5 
-	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_14:
-	lw	a0, -36(s0) 
-	lw	a1, -28(s0) 
-	call	bd_read_block 
-	bgez	a0, kernel_LBB11_16 
-	j	kernel_LBB11_15 
-kernel_LBB11_15:
-	lw	a0, -32(s0) 
-	call	deallocate 
-	lw	a0, -28(s0) 
-	call	deallocate 
-	li	a0, -5 
-	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_16:
-kernel_Lpcrel_hi45:
-	auipc	a0, %hi(%pcrel(superblock))
-	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi45))
-	lw	a0, 0(a0) 
-	lw	a1, -28(s0) 
-	call	alloc_block 
-	sw	a0, -24(s0) 
+	sw	a0, -32(s0) 
 	lw	a0, -24(s0) 
-	bnez	a0, kernel_LBB11_18 
-	j	kernel_LBB11_17 
-kernel_LBB11_17:
-	lw	a0, -32(s0) 
-	call	deallocate 
+	bnez	a0, kernel_LBB13_12 
+	j	kernel_LBB13_11 
+kernel_LBB13_11:
 	lw	a0, -28(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_18:
-kernel_Lpcrel_hi46:
+	j	kernel_LBB13_23 
+kernel_LBB13_12:
+	lw	a0, -32(s0) 
+	lw	a1, -24(s0) 
+	call	bd_read_block 
+	bgez	a0, kernel_LBB13_14 
+	j	kernel_LBB13_13 
+kernel_LBB13_13:
+	lw	a0, -28(s0) 
+	call	deallocate 
+	lw	a0, -24(s0) 
+	call	deallocate 
+	li	a0, -5 
+	sw	a0, -12(s0) 
+	j	kernel_LBB13_23 
+kernel_LBB13_14:
+kernel_Lpcrel_hi42:
+	auipc	a0, %hi(%pcrel(superblock))
+	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi42))
+	lw	a0, 0(a0) 
+	lw	a1, -24(s0) 
+	call	alloc_block 
+	sw	a0, -20(s0) 
+	lw	a0, -20(s0) 
+	bnez	a0, kernel_LBB13_16 
+	j	kernel_LBB13_15 
+kernel_LBB13_15:
+	lw	a0, -28(s0) 
+	call	deallocate 
+	lw	a0, -24(s0) 
+	call	deallocate 
+	li	a0, -5 
+	sw	a0, -12(s0) 
+	j	kernel_LBB13_23 
+kernel_LBB13_16:
+kernel_Lpcrel_hi43:
 	auipc	a0, %hi(%pcrel(directory_inode))
-	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi46))
-	sw	a0, -52(s0) # 4-byte Folded Spill 
+	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi43))
+	sw	a0, -48(s0) # 4-byte Folded Spill 
 	lw	a0, 0(a0) 
 	lw	a0, 0(a0) 
 	srli	a0, a0, 6 
-	sw	a0, -40(s0) 
-kernel_Lpcrel_hi47:
+	sw	a0, -36(s0) 
+kernel_Lpcrel_hi44:
 	auipc	a0, %hi(%pcrel(directory_entries))
-	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi47))
+	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi44))
 	lw	a0, 0(a0) 
-	lw	a1, -40(s0) 
+	lw	a1, -36(s0) 
 	slli	a1, a1, 6 
 	add	a0, a0, a1 
-	sw	a0, -44(s0) 
-	lw	a0, -24(s0) 
-	lw	a1, -44(s0) 
+	sw	a0, -40(s0) 
+	lw	a0, -20(s0) 
+	lw	a1, -40(s0) 
 	sw	a0, 0(a1) 
-	lw	a0, -44(s0) 
+	lw	a0, -40(s0) 
 	addi	a0, a0, 4 
 	lw	a1, -16(s0) 
 	li	a2, 60 
 	call	string_copy 
 	#	kill: def $x11 killed $x10 
-	lw	a0, -52(s0) # 4-byte Folded Reload 
+	lw	a0, -48(s0) # 4-byte Folded Reload 
 	lw	a1, 0(a0) 
 	lw	a0, 0(a1) 
 	addi	a0, a0, 64 
 	sw	a0, 0(a1) 
-	lw	a0, -24(s0) 
-	lw	a1, -32(s0) 
-	call	bd_write_block 
-	bgez	a0, kernel_LBB11_20 
-	j	kernel_LBB11_19 
-kernel_LBB11_19:
-	lw	a0, -32(s0) 
-	call	deallocate 
-	lw	a0, -28(s0) 
-	call	deallocate 
-	li	a0, -5 
-	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_20:
-	lw	a0, -36(s0) 
+	lw	a0, -20(s0) 
 	lw	a1, -28(s0) 
 	call	bd_write_block 
-	bgez	a0, kernel_LBB11_22 
-	j	kernel_LBB11_21 
-kernel_LBB11_21:
-	lw	a0, -32(s0) 
-	call	deallocate 
+	bgez	a0, kernel_LBB13_18 
+	j	kernel_LBB13_17 
+kernel_LBB13_17:
 	lw	a0, -28(s0) 
+	call	deallocate 
+	lw	a0, -24(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_22:
-kernel_Lpcrel_hi48:
+	j	kernel_LBB13_23 
+kernel_LBB13_18:
+	lw	a0, -32(s0) 
+	lw	a1, -24(s0) 
+	call	bd_write_block 
+	bgez	a0, kernel_LBB13_20 
+	j	kernel_LBB13_19 
+kernel_LBB13_19:
+	lw	a0, -28(s0) 
+	call	deallocate 
+	lw	a0, -24(s0) 
+	call	deallocate 
+	li	a0, -5 
+	sw	a0, -12(s0) 
+	j	kernel_LBB13_23 
+kernel_LBB13_20:
+kernel_Lpcrel_hi45:
 	auipc	a0, %hi(%pcrel(kernel_L.str.8))
-	addi	a0, a0, %lo(%larel(kernel_L.str.8,kernel_Lpcrel_hi48))
+	addi	a0, a0, %lo(%larel(kernel_L.str.8,kernel_Lpcrel_hi45))
 	call	print 
 	lw	a0, -16(s0) 
 	call	search_directory 
-	bnez	a0, kernel_LBB11_24 
-	j	kernel_LBB11_23 
-kernel_LBB11_23:
-kernel_Lpcrel_hi49:
+	bnez	a0, kernel_LBB13_22 
+	j	kernel_LBB13_21 
+kernel_LBB13_21:
+kernel_Lpcrel_hi46:
 	auipc	a0, %hi(%pcrel(kernel_L.str.9))
-	addi	a0, a0, %lo(%larel(kernel_L.str.9,kernel_Lpcrel_hi49))
+	addi	a0, a0, %lo(%larel(kernel_L.str.9,kernel_Lpcrel_hi46))
 	call	print 
-	lw	a0, -32(s0) 
-	call	deallocate 
 	lw	a0, -28(s0) 
+	call	deallocate 
+	lw	a0, -24(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_24:
-	lw	a0, -32(s0) 
-	call	deallocate 
+	j	kernel_LBB13_23 
+kernel_LBB13_22:
 	lw	a0, -28(s0) 
+	call	deallocate 
+	lw	a0, -24(s0) 
 	call	deallocate 
 	li	a0, 0 
 	sw	a0, -12(s0) 
-	j	kernel_LBB11_25 
-kernel_LBB11_25:
+	j	kernel_LBB13_23 
+kernel_LBB13_23:
 	lw	a0, -12(s0) 
-	lw	ra, 60(sp) # 4-byte Folded Reload 
-	lw	s0, 56(sp) # 4-byte Folded Reload 
-	addi	sp, sp, 64 
+	lw	ra, 44(sp) # 4-byte Folded Reload 
+	lw	s0, 40(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 48 
 	ret	
-kernel_Lfunc_end11:
+kernel_Lfunc_end13:
 	#	-- End function 
 find_and_delete_dir_entry:
 	#	%bb.0: 
@@ -3357,25 +3445,25 @@ find_and_delete_dir_entry:
 	sw	s0, 24(sp) # 4-byte Folded Spill 
 	addi	s0, sp, 32 
 	sw	a0, -16(s0) 
-kernel_Lpcrel_hi50:
+kernel_Lpcrel_hi47:
 	auipc	a0, %hi(%pcrel(directory_inode))
-	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi50))
+	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi47))
 	lw	a0, 0(a0) 
 	lw	a0, 0(a0) 
 	srli	a0, a0, 6 
 	sw	a0, -20(s0) 
 	li	a0, 0 
 	sw	a0, -24(s0) 
-	j	kernel_LBB12_1 
-kernel_LBB12_1:
+	j	kernel_LBB14_1 
+kernel_LBB14_1:
 	lw	a0, -24(s0) 
 	lw	a1, -20(s0) 
-	bge	a0, a1, kernel_LBB12_6 
-	j	kernel_LBB12_2 
-kernel_LBB12_2:
-kernel_Lpcrel_hi51:
+	bge	a0, a1, kernel_LBB14_6 
+	j	kernel_LBB14_2 
+kernel_LBB14_2:
+kernel_Lpcrel_hi48:
 	auipc	a0, %hi(%pcrel(directory_entries))
-	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi51))
+	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi48))
 	lw	a0, 0(a0) 
 	lw	a1, -24(s0) 
 	slli	a1, a1, 6 
@@ -3384,12 +3472,12 @@ kernel_Lpcrel_hi51:
 	lw	a1, -16(s0) 
 	li	a2, 60 
 	call	string_compare 
-	bnez	a0, kernel_LBB12_4 
-	j	kernel_LBB12_3 
-kernel_LBB12_3:
-kernel_Lpcrel_hi52:
+	bnez	a0, kernel_LBB14_4 
+	j	kernel_LBB14_3 
+kernel_LBB14_3:
+kernel_Lpcrel_hi49:
 	auipc	a0, %hi(%pcrel(directory_entries))
-	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi52))
+	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi49))
 	lw	a2, 0(a0) 
 	lw	a1, -20(s0) 
 	slli	a1, a1, 6 
@@ -3410,34 +3498,34 @@ kernel_Lpcrel_hi52:
 	addi	a1, a1, -60 
 	li	a2, 60 
 	call	string_copy 
-kernel_Lpcrel_hi53:
+kernel_Lpcrel_hi50:
 	auipc	a0, %hi(%pcrel(directory_inode))
-	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi53))
+	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi50))
 	lw	a1, 0(a0) 
 	lw	a0, 0(a1) 
 	addi	a0, a0, -64 
 	sw	a0, 0(a1) 
 	li	a0, 0 
 	sw	a0, -12(s0) 
-	j	kernel_LBB12_7 
-kernel_LBB12_4:
-	j	kernel_LBB12_5 
-kernel_LBB12_5:
+	j	kernel_LBB14_7 
+kernel_LBB14_4:
+	j	kernel_LBB14_5 
+kernel_LBB14_5:
 	lw	a0, -24(s0) 
 	addi	a0, a0, 1 
 	sw	a0, -24(s0) 
-	j	kernel_LBB12_1 
-kernel_LBB12_6:
+	j	kernel_LBB14_1 
+kernel_LBB14_6:
 	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB12_7 
-kernel_LBB12_7:
+	j	kernel_LBB14_7 
+kernel_LBB14_7:
 	lw	a0, -12(s0) 
 	lw	ra, 28(sp) # 4-byte Folded Reload 
 	lw	s0, 24(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 32 
 	ret	
-kernel_Lfunc_end12:
+kernel_Lfunc_end14:
 	#	-- End function 
 delete:
 	#	%bb.0: 
@@ -3446,104 +3534,104 @@ delete:
 	sw	s0, 40(sp) # 4-byte Folded Spill 
 	addi	s0, sp, 48 
 	sw	a0, -16(s0) 
-kernel_Lpcrel_hi54:
+kernel_Lpcrel_hi51:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi54))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi51))
 	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
+	lw	a0, 12(a1) 
 	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
+	sw	a0, 12(a1) 
 	lw	a0, -16(s0) 
-	beqz	a0, kernel_LBB13_2 
-	j	kernel_LBB13_1 
-kernel_LBB13_1:
+	beqz	a0, kernel_LBB15_2 
+	j	kernel_LBB15_1 
+kernel_LBB15_1:
 	lw	a0, -16(s0) 
 	li	a1, 61 
 	sw	a1, -44(s0) # 4-byte Folded Spill 
 	call	string_length 
 	lw	a1, -44(s0) # 4-byte Folded Reload 
-	blt	a0, a1, kernel_LBB13_3 
-	j	kernel_LBB13_2 
-kernel_LBB13_2:
+	blt	a0, a1, kernel_LBB15_3 
+	j	kernel_LBB15_2 
+kernel_LBB15_2:
 	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB13_22 
-kernel_LBB13_3:
+	j	kernel_LBB15_22 
+kernel_LBB15_3:
 	lw	a0, -16(s0) 
 	call	search_directory 
 	sw	a0, -20(s0) 
 	lw	a0, -20(s0) 
-	bnez	a0, kernel_LBB13_5 
-	j	kernel_LBB13_4 
-kernel_LBB13_4:
+	bnez	a0, kernel_LBB15_5 
+	j	kernel_LBB15_4 
+kernel_LBB15_4:
 	li	a0, -2 
 	sw	a0, -12(s0) 
-	j	kernel_LBB13_22 
-kernel_LBB13_5:
+	j	kernel_LBB15_22 
+kernel_LBB15_5:
 	lui	a0, 1 
 	call	allocate 
 	sw	a0, -24(s0) 
 	lw	a0, -24(s0) 
-	bnez	a0, kernel_LBB13_7 
-	j	kernel_LBB13_6 
-kernel_LBB13_6:
+	bnez	a0, kernel_LBB15_7 
+	j	kernel_LBB15_6 
+kernel_LBB15_6:
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB13_22 
-kernel_LBB13_7:
+	j	kernel_LBB15_22 
+kernel_LBB15_7:
 	lw	a0, -20(s0) 
 	lw	a1, -24(s0) 
 	call	bd_read_block 
-	bgez	a0, kernel_LBB13_9 
-	j	kernel_LBB13_8 
-kernel_LBB13_8:
+	bgez	a0, kernel_LBB15_9 
+	j	kernel_LBB15_8 
+kernel_LBB15_8:
 	lw	a0, -24(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB13_22 
-kernel_LBB13_9:
+	j	kernel_LBB15_22 
+kernel_LBB15_9:
 	lui	a0, 1 
 	call	allocate 
 	sw	a0, -28(s0) 
 	lw	a0, -28(s0) 
-	bnez	a0, kernel_LBB13_11 
-	j	kernel_LBB13_10 
-kernel_LBB13_10:
+	bnez	a0, kernel_LBB15_11 
+	j	kernel_LBB15_10 
+kernel_LBB15_10:
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB13_22 
-kernel_LBB13_11:
-kernel_Lpcrel_hi55:
+	j	kernel_LBB15_22 
+kernel_LBB15_11:
+kernel_Lpcrel_hi52:
 	auipc	a0, %hi(%pcrel(superblock))
-	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi55))
+	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi52))
 	lw	a0, 0(a0) 
 	lw	a0, 8(a0) 
 	sw	a0, -32(s0) 
 	lw	a0, -28(s0) 
-	bnez	a0, kernel_LBB13_13 
-	j	kernel_LBB13_12 
-kernel_LBB13_12:
+	bnez	a0, kernel_LBB15_13 
+	j	kernel_LBB15_12 
+kernel_LBB15_12:
 	lw	a0, -24(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB13_22 
-kernel_LBB13_13:
+	j	kernel_LBB15_22 
+kernel_LBB15_13:
 	lw	a0, -32(s0) 
 	lw	a1, -28(s0) 
 	call	bd_read_block 
-	bgez	a0, kernel_LBB13_15 
-	j	kernel_LBB13_14 
-kernel_LBB13_14:
+	bgez	a0, kernel_LBB15_15 
+	j	kernel_LBB15_14 
+kernel_LBB15_14:
 	lw	a0, -24(s0) 
 	call	deallocate 
 	lw	a0, -28(s0) 
 	call	deallocate 
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB13_22 
-kernel_LBB13_15:
+	j	kernel_LBB15_22 
+kernel_LBB15_15:
 	lw	a0, -24(s0) 
 	lw	a0, 0(a0) 
 	lui	a1, 1 
@@ -3553,13 +3641,13 @@ kernel_LBB13_15:
 	sw	a0, -36(s0) 
 	li	a0, 0 
 	sw	a0, -40(s0) 
-	j	kernel_LBB13_16 
-kernel_LBB13_16:
+	j	kernel_LBB15_16 
+kernel_LBB15_16:
 	lw	a0, -40(s0) 
 	lw	a1, -36(s0) 
-	bge	a0, a1, kernel_LBB13_19 
-	j	kernel_LBB13_17 
-kernel_LBB13_17:
+	bge	a0, a1, kernel_LBB15_19 
+	j	kernel_LBB15_17 
+kernel_LBB15_17:
 	lw	a0, -28(s0) 
 	lw	a1, -24(s0) 
 	lw	a2, -40(s0) 
@@ -3567,35 +3655,35 @@ kernel_LBB13_17:
 	add	a1, a1, a2 
 	lw	a1, 32(a1) 
 	call	mark_free 
-	j	kernel_LBB13_18 
-kernel_LBB13_18:
+	j	kernel_LBB15_18 
+kernel_LBB15_18:
 	lw	a0, -40(s0) 
 	addi	a0, a0, 1 
 	sw	a0, -40(s0) 
-	j	kernel_LBB13_16 
-kernel_LBB13_19:
+	j	kernel_LBB15_16 
+kernel_LBB15_19:
 	lw	a0, -16(s0) 
 	call	find_and_delete_dir_entry 
-	beqz	a0, kernel_LBB13_21 
-	j	kernel_LBB13_20 
-kernel_LBB13_20:
+	beqz	a0, kernel_LBB15_21 
+	j	kernel_LBB15_20 
+kernel_LBB15_20:
 	li	a0, -5 
 	sw	a0, -12(s0) 
-	j	kernel_LBB13_22 
-kernel_LBB13_21:
+	j	kernel_LBB15_22 
+kernel_LBB15_21:
 	lw	a0, -28(s0) 
 	lw	a1, -20(s0) 
 	call	mark_free 
 	li	a0, 0 
 	sw	a0, -12(s0) 
-	j	kernel_LBB13_22 
-kernel_LBB13_22:
+	j	kernel_LBB15_22 
+kernel_LBB15_22:
 	lw	a0, -12(s0) 
 	lw	ra, 44(sp) # 4-byte Folded Reload 
 	lw	s0, 40(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 48 
 	ret	
-kernel_Lfunc_end13:
+kernel_Lfunc_end15:
 	#	-- End function 
 rename:
 	#	%bb.0: 
@@ -3605,78 +3693,78 @@ rename:
 	addi	s0, sp, 48 
 	sw	a0, -16(s0) 
 	sw	a1, -20(s0) 
-kernel_Lpcrel_hi56:
+kernel_Lpcrel_hi53:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi56))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi53))
 	lw	a1, 0(a0) 
-	lw	a0, 16(a1) 
+	lw	a0, 12(a1) 
 	addi	a0, a0, 4 
-	sw	a0, 16(a1) 
+	sw	a0, 12(a1) 
 	lw	a0, -20(s0) 
-	beqz	a0, kernel_LBB14_4 
-	j	kernel_LBB14_1 
-kernel_LBB14_1:
+	beqz	a0, kernel_LBB16_4 
+	j	kernel_LBB16_1 
+kernel_LBB16_1:
 	lw	a0, -20(s0) 
 	li	a1, 61 
 	call	string_length 
 	mv	a1, a0 
 	li	a0, 60 
-	blt	a0, a1, kernel_LBB14_4 
-	j	kernel_LBB14_2 
-kernel_LBB14_2:
+	blt	a0, a1, kernel_LBB16_4 
+	j	kernel_LBB16_2 
+kernel_LBB16_2:
 	lw	a0, -16(s0) 
-	beqz	a0, kernel_LBB14_4 
-	j	kernel_LBB14_3 
-kernel_LBB14_3:
+	beqz	a0, kernel_LBB16_4 
+	j	kernel_LBB16_3 
+kernel_LBB16_3:
 	lw	a0, -16(s0) 
 	li	a1, 61 
 	sw	a1, -36(s0) # 4-byte Folded Spill 
 	call	string_length 
 	lw	a1, -36(s0) # 4-byte Folded Reload 
-	blt	a0, a1, kernel_LBB14_5 
-	j	kernel_LBB14_4 
-kernel_LBB14_4:
+	blt	a0, a1, kernel_LBB16_5 
+	j	kernel_LBB16_4 
+kernel_LBB16_4:
 	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB14_17 
-kernel_LBB14_5:
+	j	kernel_LBB16_17 
+kernel_LBB16_5:
 	lw	a0, -16(s0) 
 	call	search_directory 
-	bnez	a0, kernel_LBB14_7 
-	j	kernel_LBB14_6 
-kernel_LBB14_6:
+	bnez	a0, kernel_LBB16_7 
+	j	kernel_LBB16_6 
+kernel_LBB16_6:
 	li	a0, -2 
 	sw	a0, -12(s0) 
-	j	kernel_LBB14_17 
-kernel_LBB14_7:
+	j	kernel_LBB16_17 
+kernel_LBB16_7:
 	lw	a0, -20(s0) 
 	call	search_directory 
-	beqz	a0, kernel_LBB14_9 
-	j	kernel_LBB14_8 
-kernel_LBB14_8:
+	beqz	a0, kernel_LBB16_9 
+	j	kernel_LBB16_8 
+kernel_LBB16_8:
 	li	a0, -3 
 	sw	a0, -12(s0) 
-	j	kernel_LBB14_17 
-kernel_LBB14_9:
-kernel_Lpcrel_hi57:
+	j	kernel_LBB16_17 
+kernel_LBB16_9:
+kernel_Lpcrel_hi54:
 	auipc	a0, %hi(%pcrel(directory_inode))
-	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi57))
+	addi	a0, a0, %lo(%larel(directory_inode,kernel_Lpcrel_hi54))
 	lw	a0, 0(a0) 
 	lw	a0, 0(a0) 
 	srli	a0, a0, 6 
 	sw	a0, -24(s0) 
 	li	a0, 0 
 	sw	a0, -28(s0) 
-	j	kernel_LBB14_10 
-kernel_LBB14_10:
+	j	kernel_LBB16_10 
+kernel_LBB16_10:
 	lw	a0, -28(s0) 
 	lw	a1, -24(s0) 
-	bge	a0, a1, kernel_LBB14_16 
-	j	kernel_LBB14_11 
-kernel_LBB14_11:
-kernel_Lpcrel_hi58:
+	bge	a0, a1, kernel_LBB16_16 
+	j	kernel_LBB16_11 
+kernel_LBB16_11:
+kernel_Lpcrel_hi55:
 	auipc	a0, %hi(%pcrel(directory_entries))
-	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi58))
+	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi55))
 	lw	a0, 0(a0) 
 	lw	a1, -28(s0) 
 	slli	a1, a1, 6 
@@ -3684,41 +3772,41 @@ kernel_Lpcrel_hi58:
 	sw	a0, -32(s0) 
 	lw	a0, -32(s0) 
 	lw	a0, 0(a0) 
-	beqz	a0, kernel_LBB14_14 
-	j	kernel_LBB14_12 
-kernel_LBB14_12:
+	beqz	a0, kernel_LBB16_14 
+	j	kernel_LBB16_12 
+kernel_LBB16_12:
 	lw	a0, -32(s0) 
 	addi	a0, a0, 4 
 	lw	a1, -16(s0) 
 	li	a2, 60 
 	call	string_compare 
-	bnez	a0, kernel_LBB14_14 
-	j	kernel_LBB14_13 
-kernel_LBB14_13:
+	bnez	a0, kernel_LBB16_14 
+	j	kernel_LBB16_13 
+kernel_LBB16_13:
 	lw	a0, -32(s0) 
 	addi	a0, a0, 4 
 	lw	a1, -20(s0) 
 	li	a2, 60 
 	call	string_copy 
-	j	kernel_LBB14_14 
-kernel_LBB14_14:
-	j	kernel_LBB14_15 
-kernel_LBB14_15:
+	j	kernel_LBB16_14 
+kernel_LBB16_14:
+	j	kernel_LBB16_15 
+kernel_LBB16_15:
 	lw	a0, -28(s0) 
 	addi	a0, a0, 1 
 	sw	a0, -28(s0) 
-	j	kernel_LBB14_10 
-kernel_LBB14_16:
+	j	kernel_LBB16_10 
+kernel_LBB16_16:
 	li	a0, 0 
 	sw	a0, -12(s0) 
-	j	kernel_LBB14_17 
-kernel_LBB14_17:
+	j	kernel_LBB16_17 
+kernel_LBB16_17:
 	lw	a0, -12(s0) 
 	lw	ra, 44(sp) # 4-byte Folded Reload 
 	lw	s0, 40(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 48 
 	ret	
-kernel_Lfunc_end14:
+kernel_Lfunc_end16:
 	#	-- End function 
 do_syscall:
 	#	%bb.0: 
@@ -3732,111 +3820,111 @@ do_syscall:
 	sw	a3, -24(s0) 
 	sw	a4, -28(s0) 
 	sw	a5, -32(s0) 
-kernel_Lpcrel_hi59:
+kernel_Lpcrel_hi56:
 	auipc	a0, %hi(%pcrel(preserved_epc))
-	addi	a0, a0, %lo(%larel(preserved_epc,kernel_Lpcrel_hi59))
+	addi	a0, a0, %lo(%larel(preserved_epc,kernel_Lpcrel_hi56))
 	lw	a0, 0(a0) 
-kernel_Lpcrel_hi60:
+kernel_Lpcrel_hi57:
 	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi60))
+	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi57))
 	lw	a2, 0(a1) 
-	sw	a0, 16(a2) 
-kernel_Lpcrel_hi61:
+	sw	a0, 12(a2) 
+kernel_Lpcrel_hi58:
 	auipc	a0, %hi(%pcrel(preserved_sp))
-	addi	a0, a0, %lo(%larel(preserved_sp,kernel_Lpcrel_hi61))
+	addi	a0, a0, %lo(%larel(preserved_sp,kernel_Lpcrel_hi58))
 	lw	a0, 0(a0) 
 	lw	a1, 0(a1) 
-	sw	a0, 20(a1) 
+	sw	a0, 16(a1) 
 	li	a0, 0 
 	sb	a0, -33(s0) 
 	sw	a0, -40(s0) 
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
-	bne	a0, a1, kernel_LBB15_2 
-	j	kernel_LBB15_1 
-kernel_LBB15_1:
+	bne	a0, a1, kernel_LBB17_2 
+	j	kernel_LBB17_1 
+kernel_LBB17_1:
 	call	do_noop 
-	j	kernel_LBB15_35 
-kernel_LBB15_2:
+	j	kernel_LBB17_35 
+kernel_LBB17_2:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 1 
-	bne	a0, a1, kernel_LBB15_6 
-	j	kernel_LBB15_3 
-kernel_LBB15_3:
+	bne	a0, a1, kernel_LBB17_6 
+	j	kernel_LBB17_3 
+kernel_LBB17_3:
 	lw	a0, -16(s0) 
 	call	do_exit 
-kernel_Lpcrel_hi62:
+kernel_Lpcrel_hi59:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi62))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi59))
 	lw	a0, 0(a0) 
-	bnez	a0, kernel_LBB15_5 
-	j	kernel_LBB15_4 
-kernel_LBB15_4:
-kernel_Lpcrel_hi63:
+	bnez	a0, kernel_LBB17_5 
+	j	kernel_LBB17_4 
+kernel_LBB17_4:
+kernel_Lpcrel_hi60:
 	auipc	a0, %hi(%pcrel(kernel_L.str.10))
-	addi	a0, a0, %lo(%larel(kernel_L.str.10,kernel_Lpcrel_hi63))
+	addi	a0, a0, %lo(%larel(kernel_L.str.10,kernel_Lpcrel_hi60))
 	call	print 
 	call	halt_kernel 
-	j	kernel_LBB15_5 
-kernel_LBB15_5:
-	j	kernel_LBB15_34 
-kernel_LBB15_6:
+	j	kernel_LBB17_5 
+kernel_LBB17_5:
+	j	kernel_LBB17_34 
+kernel_LBB17_6:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 3 
-	bne	a0, a1, kernel_LBB15_8 
-	j	kernel_LBB15_7 
-kernel_LBB15_7:
+	bne	a0, a1, kernel_LBB17_8 
+	j	kernel_LBB17_7 
+kernel_LBB17_7:
 	li	a0, 1 
 	sb	a0, -33(s0) 
 	lw	a0, -16(s0) 
 	call	do_run 
 	sw	a0, -40(s0) 
-	j	kernel_LBB15_33 
-kernel_LBB15_8:
+	j	kernel_LBB17_33 
+kernel_LBB17_8:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 2 
-	bne	a0, a1, kernel_LBB15_10 
-	j	kernel_LBB15_9 
-kernel_LBB15_9:
+	bne	a0, a1, kernel_LBB17_10 
+	j	kernel_LBB17_9 
+kernel_LBB17_9:
 	li	a0, 1 
 	sb	a0, -33(s0) 
 	lw	a0, -16(s0) 
 	call	do_print 
 	sw	a0, -40(s0) 
-	j	kernel_LBB15_32 
-kernel_LBB15_10:
+	j	kernel_LBB17_32 
+kernel_LBB17_10:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 4 
-	bne	a0, a1, kernel_LBB15_12 
-	j	kernel_LBB15_11 
-kernel_LBB15_11:
+	bne	a0, a1, kernel_LBB17_12 
+	j	kernel_LBB17_11 
+kernel_LBB17_11:
 	li	a0, 1 
 	sb	a0, -33(s0) 
 	lw	a0, -16(s0) 
 	call	getlength 
 	sw	a0, -40(s0) 
-	j	kernel_LBB15_31 
-kernel_LBB15_12:
+	j	kernel_LBB17_31 
+kernel_LBB17_12:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 5 
-	bne	a0, a1, kernel_LBB15_14 
-	j	kernel_LBB15_13 
-kernel_LBB15_13:
+	bne	a0, a1, kernel_LBB17_14 
+	j	kernel_LBB17_13 
+kernel_LBB17_13:
 	lw	a0, -16(s0) 
 	call	getdir 
-	j	kernel_LBB15_30 
-kernel_LBB15_14:
+	j	kernel_LBB17_30 
+kernel_LBB17_14:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 6 
-	bne	a0, a1, kernel_LBB15_16 
-	j	kernel_LBB15_15 
-kernel_LBB15_15:
+	bne	a0, a1, kernel_LBB17_16 
+	j	kernel_LBB17_15 
+kernel_LBB17_15:
 	li	a0, 1 
 	sb	a0, -33(s0) 
 	lw	a0, -16(s0) 
@@ -3845,14 +3933,14 @@ kernel_LBB15_15:
 	lw	a3, -28(s0) 
 	call	read 
 	sw	a0, -40(s0) 
-	j	kernel_LBB15_29 
-kernel_LBB15_16:
+	j	kernel_LBB17_29 
+kernel_LBB17_16:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 7 
-	bne	a0, a1, kernel_LBB15_18 
-	j	kernel_LBB15_17 
-kernel_LBB15_17:
+	bne	a0, a1, kernel_LBB17_18 
+	j	kernel_LBB17_17 
+kernel_LBB17_17:
 	li	a0, 1 
 	sb	a0, -33(s0) 
 	lw	a0, -16(s0) 
@@ -3861,97 +3949,95 @@ kernel_LBB15_17:
 	lw	a3, -28(s0) 
 	call	write 
 	sw	a0, -40(s0) 
-	j	kernel_LBB15_28 
-kernel_LBB15_18:
+	j	kernel_LBB17_28 
+kernel_LBB17_18:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 8 
-	bne	a0, a1, kernel_LBB15_20 
-	j	kernel_LBB15_19 
-kernel_LBB15_19:
+	bne	a0, a1, kernel_LBB17_20 
+	j	kernel_LBB17_19 
+kernel_LBB17_19:
 	li	a0, 1 
 	sb	a0, -33(s0) 
 	lw	a0, -16(s0) 
 	call	create 
 	sw	a0, -40(s0) 
-	j	kernel_LBB15_27 
-kernel_LBB15_20:
+	j	kernel_LBB17_27 
+kernel_LBB17_20:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 9 
-	bne	a0, a1, kernel_LBB15_22 
-	j	kernel_LBB15_21 
-kernel_LBB15_21:
+	bne	a0, a1, kernel_LBB17_22 
+	j	kernel_LBB17_21 
+kernel_LBB17_21:
 	li	a0, 1 
 	sb	a0, -33(s0) 
 	lw	a0, -16(s0) 
 	call	delete 
 	sw	a0, -40(s0) 
-	j	kernel_LBB15_26 
-kernel_LBB15_22:
+	j	kernel_LBB17_26 
+kernel_LBB17_22:
 	lw	a0, -12(s0) 
 	lui	a1, 827664 
 	addi	a1, a1, 10 
-	bne	a0, a1, kernel_LBB15_24 
-	j	kernel_LBB15_23 
-kernel_LBB15_23:
+	bne	a0, a1, kernel_LBB17_24 
+	j	kernel_LBB17_23 
+kernel_LBB17_23:
 	li	a0, 1 
 	sb	a0, -33(s0) 
 	lw	a0, -16(s0) 
 	lw	a1, -20(s0) 
 	call	rename 
 	sw	a0, -40(s0) 
-	j	kernel_LBB15_25 
-kernel_LBB15_24:
+	j	kernel_LBB17_25 
+kernel_LBB17_24:
 	li	a0, -1 
 	sw	a0, -40(s0) 
-	j	kernel_LBB15_25 
-kernel_LBB15_25:
-	j	kernel_LBB15_26 
-kernel_LBB15_26:
-	j	kernel_LBB15_27 
-kernel_LBB15_27:
-	j	kernel_LBB15_28 
-kernel_LBB15_28:
-	j	kernel_LBB15_29 
-kernel_LBB15_29:
-	j	kernel_LBB15_30 
-kernel_LBB15_30:
-	j	kernel_LBB15_31 
-kernel_LBB15_31:
-	j	kernel_LBB15_32 
-kernel_LBB15_32:
-	j	kernel_LBB15_33 
-kernel_LBB15_33:
-	j	kernel_LBB15_34 
-kernel_LBB15_34:
-	j	kernel_LBB15_35 
-kernel_LBB15_35:
+	j	kernel_LBB17_25 
+kernel_LBB17_25:
+	j	kernel_LBB17_26 
+kernel_LBB17_26:
+	j	kernel_LBB17_27 
+kernel_LBB17_27:
+	j	kernel_LBB17_28 
+kernel_LBB17_28:
+	j	kernel_LBB17_29 
+kernel_LBB17_29:
+	j	kernel_LBB17_30 
+kernel_LBB17_30:
+	j	kernel_LBB17_31 
+kernel_LBB17_31:
+	j	kernel_LBB17_32 
+kernel_LBB17_32:
+	j	kernel_LBB17_33 
+kernel_LBB17_33:
+	j	kernel_LBB17_34 
+kernel_LBB17_34:
+	j	kernel_LBB17_35 
+kernel_LBB17_35:
 	lbu	a0, -33(s0) 
 	andi	a0, a0, 1 
-	beqz	a0, kernel_LBB15_37 
-	j	kernel_LBB15_36 
-kernel_LBB15_36:
-kernel_Lpcrel_hi64:
+	beqz	a0, kernel_LBB17_37 
+	j	kernel_LBB17_36 
+kernel_LBB17_36:
+kernel_Lpcrel_hi61:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi64))
-	lw	a1, 0(a0) 
-	lw	a0, 8(a1) 
-	lw	a1, 20(a1) 
-	add	a0, a0, a1 
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi61))
+	lw	a0, 0(a0) 
+	lw	a0, 16(a0) 
 	addi	a0, a0, -36 
 	sw	a0, -44(s0) 
 	lw	a0, -40(s0) 
 	lw	a1, -44(s0) 
 	sw	a0, 0(a1) 
-	j	kernel_LBB15_37 
-kernel_LBB15_37:
+	j	kernel_LBB17_37 
+kernel_LBB17_37:
 	call	cpu_scheduler 
 	lw	ra, 44(sp) # 4-byte Folded Reload 
 	lw	s0, 40(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 48 
 	ret	
-kernel_Lfunc_end15:
+kernel_Lfunc_end17:
 	#	-- End function 
 do_alarm:
 	#	%bb.0: 
@@ -3961,27 +4047,27 @@ do_alarm:
 	addi	s0, sp, 16 
 	sw	a0, -12(s0) 
 	sw	a1, -16(s0) 
-kernel_Lpcrel_hi65:
+kernel_Lpcrel_hi62:
 	auipc	a0, %hi(%pcrel(preserved_epc))
-	addi	a0, a0, %lo(%larel(preserved_epc,kernel_Lpcrel_hi65))
+	addi	a0, a0, %lo(%larel(preserved_epc,kernel_Lpcrel_hi62))
 	lw	a0, 0(a0) 
-kernel_Lpcrel_hi66:
+kernel_Lpcrel_hi63:
 	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi66))
+	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi63))
 	lw	a2, 0(a1) 
-	sw	a0, 16(a2) 
-kernel_Lpcrel_hi67:
+	sw	a0, 12(a2) 
+kernel_Lpcrel_hi64:
 	auipc	a0, %hi(%pcrel(preserved_sp))
-	addi	a0, a0, %lo(%larel(preserved_sp,kernel_Lpcrel_hi67))
+	addi	a0, a0, %lo(%larel(preserved_sp,kernel_Lpcrel_hi64))
 	lw	a0, 0(a0) 
 	lw	a1, 0(a1) 
-	sw	a0, 20(a1) 
+	sw	a0, 16(a1) 
 	call	cpu_scheduler 
 	lw	ra, 12(sp) # 4-byte Folded Reload 
 	lw	s0, 8(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 16 
 	ret	
-kernel_Lfunc_end16:
+kernel_Lfunc_end18:
 	#	-- End function 
 fs_init:
 	#	%bb.0: 
@@ -3989,118 +4075,196 @@ fs_init:
 	sw	ra, 12(sp) # 4-byte Folded Spill 
 	sw	s0, 8(sp) # 4-byte Folded Spill 
 	addi	s0, sp, 16 
-kernel_Lpcrel_hi68:
+kernel_Lpcrel_hi65:
 	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi68))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi65))
 	lw	a0, 0(a0) 
-	beqz	a0, kernel_LBB17_2 
-	j	kernel_LBB17_1 
-kernel_LBB17_1:
-kernel_Lpcrel_hi69:
+	beqz	a0, kernel_LBB19_2 
+	j	kernel_LBB19_1 
+kernel_LBB19_1:
+kernel_Lpcrel_hi66:
 	auipc	a0, %hi(%pcrel(kernel_L.str.11))
-	addi	a0, a0, %lo(%larel(kernel_L.str.11,kernel_Lpcrel_hi69))
+	addi	a0, a0, %lo(%larel(kernel_L.str.11,kernel_Lpcrel_hi66))
 	call	print 
-	j	kernel_LBB17_10 
-kernel_LBB17_2:
+	j	kernel_LBB19_10 
+kernel_LBB19_2:
 	call	mm_allocate 
 	mv	a1, a0 
-kernel_Lpcrel_hi70:
+kernel_Lpcrel_hi67:
 	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi70))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi67))
 	sw	a1, 0(a0) 
 	lw	a0, 0(a0) 
-	bnez	a0, kernel_LBB17_4 
-	j	kernel_LBB17_3 
-kernel_LBB17_3:
-kernel_Lpcrel_hi71:
+	bnez	a0, kernel_LBB19_4 
+	j	kernel_LBB19_3 
+kernel_LBB19_3:
+kernel_Lpcrel_hi68:
 	auipc	a0, %hi(%pcrel(kernel_L.str.12))
-	addi	a0, a0, %lo(%larel(kernel_L.str.12,kernel_Lpcrel_hi71))
+	addi	a0, a0, %lo(%larel(kernel_L.str.12,kernel_Lpcrel_hi68))
 	call	print 
 	call	halt_kernel 
-	j	kernel_LBB17_4 
-kernel_LBB17_4:
-kernel_Lpcrel_hi72:
+	j	kernel_LBB19_4 
+kernel_LBB19_4:
+kernel_Lpcrel_hi69:
 	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi72))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi69))
 	lw	a1, 0(a0) 
-kernel_Lpcrel_hi73:
+kernel_Lpcrel_hi70:
 	auipc	a0, %hi(%pcrel(superblock))
-	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi73))
+	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi70))
 	sw	a1, 0(a0) 
 	lw	a1, 0(a0) 
 	li	a0, 0 
 	call	bd_read_block 
-	bgez	a0, kernel_LBB17_6 
-	j	kernel_LBB17_5 
-kernel_LBB17_5:
-kernel_Lpcrel_hi74:
+	bgez	a0, kernel_LBB19_6 
+	j	kernel_LBB19_5 
+kernel_LBB19_5:
+kernel_Lpcrel_hi71:
 	auipc	a0, %hi(%pcrel(kernel_L.str.13))
-	addi	a0, a0, %lo(%larel(kernel_L.str.13,kernel_Lpcrel_hi74))
+	addi	a0, a0, %lo(%larel(kernel_L.str.13,kernel_Lpcrel_hi71))
 	call	print 
 	call	halt_kernel 
-	j	kernel_LBB17_6 
-kernel_LBB17_6:
-kernel_Lpcrel_hi75:
+	j	kernel_LBB19_6 
+kernel_LBB19_6:
+kernel_Lpcrel_hi72:
 	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi75))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi72))
 	lw	a0, 0(a0) 
 	lui	a1, 1 
 	add	a0, a0, a1 
-kernel_Lpcrel_hi76:
+kernel_Lpcrel_hi73:
 	auipc	a1, %hi(%pcrel(directory_inode))
-	addi	a1, a1, %lo(%larel(directory_inode,kernel_Lpcrel_hi76))
+	addi	a1, a1, %lo(%larel(directory_inode,kernel_Lpcrel_hi73))
 	sw	a0, 0(a1) 
-kernel_Lpcrel_hi77:
+kernel_Lpcrel_hi74:
 	auipc	a0, %hi(%pcrel(superblock))
-	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi77))
+	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi74))
 	lw	a0, 0(a0) 
 	lw	a0, 12(a0) 
 	lw	a1, 0(a1) 
 	call	bd_read_block 
-	bgez	a0, kernel_LBB17_8 
-	j	kernel_LBB17_7 
-kernel_LBB17_7:
-kernel_Lpcrel_hi78:
+	bgez	a0, kernel_LBB19_8 
+	j	kernel_LBB19_7 
+kernel_LBB19_7:
+kernel_Lpcrel_hi75:
 	auipc	a0, %hi(%pcrel(kernel_L.str.14))
-	addi	a0, a0, %lo(%larel(kernel_L.str.14,kernel_Lpcrel_hi78))
+	addi	a0, a0, %lo(%larel(kernel_L.str.14,kernel_Lpcrel_hi75))
 	call	print 
 	call	halt_kernel 
-	j	kernel_LBB17_8 
-kernel_LBB17_8:
-kernel_Lpcrel_hi79:
+	j	kernel_LBB19_8 
+kernel_LBB19_8:
+kernel_Lpcrel_hi76:
 	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi79))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi76))
 	lw	a0, 0(a0) 
 	lui	a1, 2 
 	add	a1, a0, a1 
-kernel_Lpcrel_hi80:
+kernel_Lpcrel_hi77:
 	auipc	a0, %hi(%pcrel(directory_entries))
-	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi80))
+	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi77))
 	sw	a1, 0(a0) 
-	lui	a1, 14 
+	lui	a1, 1048575 
 	sw	a1, -12(s0) 
 	lw	a0, 0(a0) 
-kernel_Lpcrel_hi81:
+kernel_Lpcrel_hi78:
 	auipc	a1, %hi(%pcrel(directory_inode))
-	addi	a1, a1, %lo(%larel(directory_inode,kernel_Lpcrel_hi81))
+	addi	a1, a1, %lo(%larel(directory_inode,kernel_Lpcrel_hi78))
 	lw	a1, 0(a1) 
 	lw	a2, -12(s0) 
 	call	read_inode_to_buffer 
-	bgez	a0, kernel_LBB17_10 
-	j	kernel_LBB17_9 
-kernel_LBB17_9:
-kernel_Lpcrel_hi82:
+	bgez	a0, kernel_LBB19_10 
+	j	kernel_LBB19_9 
+kernel_LBB19_9:
+kernel_Lpcrel_hi79:
 	auipc	a0, %hi(%pcrel(kernel_L.str.15))
-	addi	a0, a0, %lo(%larel(kernel_L.str.15,kernel_Lpcrel_hi82))
+	addi	a0, a0, %lo(%larel(kernel_L.str.15,kernel_Lpcrel_hi79))
 	call	print 
 	call	halt_kernel 
-	j	kernel_LBB17_10 
-kernel_LBB17_10:
+	j	kernel_LBB19_10 
+kernel_LBB19_10:
 	lw	ra, 12(sp) # 4-byte Folded Reload 
 	lw	s0, 8(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 16 
 	ret	
-kernel_Lfunc_end17:
+kernel_Lfunc_end19:
+	#	-- End function 
+init_vm:
+	#	%bb.0: 
+	addi	sp, sp, -32 
+	sw	ra, 28(sp) # 4-byte Folded Spill 
+	sw	s0, 24(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 32 
+	call	mm_allocate 
+	sw	a0, -12(s0) 
+	lw	a0, -12(s0) 
+kernel_Lpcrel_hi80:
+	auipc	a1, %hi(%pcrel(kernel_upt))
+	addi	a1, a1, %lo(%larel(kernel_upt,kernel_Lpcrel_hi80))
+	sw	a0, 0(a1) 
+	li	a0, 0 
+	sw	a0, -16(s0) 
+	lui	a0, 1 
+	sw	a0, -20(s0) 
+	j	kernel_LBB20_1 
+kernel_LBB20_1:
+	lw	a0, -20(s0) 
+	lw	a0, 0(a0) 
+	beqz	a0, kernel_LBB20_6 
+	j	kernel_LBB20_2 
+kernel_LBB20_2:
+	lw	a0, -20(s0) 
+	lw	a1, 8(a0) 
+	lw	a0, -16(s0) 
+	bgeu	a0, a1, kernel_LBB20_4 
+	j	kernel_LBB20_3 
+kernel_LBB20_3:
+	lw	a0, -20(s0) 
+	lw	a0, 8(a0) 
+	sw	a0, -16(s0) 
+	j	kernel_LBB20_4 
+kernel_LBB20_4:
+	j	kernel_LBB20_5 
+kernel_LBB20_5:
+	lw	a0, -20(s0) 
+	addi	a0, a0, 12 
+	sw	a0, -20(s0) 
+	j	kernel_LBB20_1 
+kernel_LBB20_6:
+	lui	a0, 1 
+	sw	a0, -24(s0) 
+	j	kernel_LBB20_7 
+kernel_LBB20_7:
+	lw	a0, -24(s0) 
+	lw	a1, -16(s0) 
+	bgeu	a0, a1, kernel_LBB20_10 
+	j	kernel_LBB20_8 
+kernel_LBB20_8:
+kernel_Lpcrel_hi81:
+	auipc	a0, %hi(%pcrel(kernel_upt))
+	addi	a0, a0, %lo(%larel(kernel_upt,kernel_Lpcrel_hi81))
+	lw	a0, 0(a0) 
+	lw	a2, -24(s0) 
+	li	a3, 28 
+	mv	a1, a2 
+	call	map_page 
+	j	kernel_LBB20_9 
+kernel_LBB20_9:
+	lw	a0, -24(s0) 
+	lui	a1, 1 
+	add	a0, a0, a1 
+	sw	a0, -24(s0) 
+	j	kernel_LBB20_7 
+kernel_LBB20_10:
+kernel_Lpcrel_hi82:
+	auipc	a0, %hi(%pcrel(kernel_upt))
+	addi	a0, a0, %lo(%larel(kernel_upt,kernel_Lpcrel_hi82))
+	lw	a0, 0(a0) 
+	call	set_kernel_page_table 
+	lw	ra, 28(sp) # 4-byte Folded Reload 
+	lw	s0, 24(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 32 
+	ret	
+kernel_Lfunc_end20:
 	#	-- End function 
 run_init:
 	#	%bb.0: 
@@ -4115,35 +4279,35 @@ kernel_Lpcrel_hi83:
 	call	do_run 
 	sw	a0, -12(s0) 
 	lw	a0, -12(s0) 
-	bgez	a0, kernel_LBB18_5 
-	j	kernel_LBB18_1 
-kernel_LBB18_1:
+	bgez	a0, kernel_LBB21_5 
+	j	kernel_LBB21_1 
+kernel_LBB21_1:
 	lw	a0, -12(s0) 
 	li	a1, -1 
-	bne	a0, a1, kernel_LBB18_3 
-	j	kernel_LBB18_2 
-kernel_LBB18_2:
+	bne	a0, a1, kernel_LBB21_3 
+	j	kernel_LBB21_2 
+kernel_LBB21_2:
 kernel_Lpcrel_hi84:
 	auipc	a0, %hi(%pcrel(kernel_L.str.17))
 	addi	a0, a0, %lo(%larel(kernel_L.str.17,kernel_Lpcrel_hi84))
 	call	print 
-	j	kernel_LBB18_4 
-kernel_LBB18_3:
+	j	kernel_LBB21_4 
+kernel_LBB21_3:
 kernel_Lpcrel_hi85:
 	auipc	a0, %hi(%pcrel(kernel_L.str.18))
 	addi	a0, a0, %lo(%larel(kernel_L.str.18,kernel_Lpcrel_hi85))
 	call	print 
-	j	kernel_LBB18_4 
-kernel_LBB18_4:
+	j	kernel_LBB21_4 
+kernel_LBB21_4:
 	call	halt_kernel 
-	j	kernel_LBB18_5 
-kernel_LBB18_5:
+	j	kernel_LBB21_5 
+kernel_LBB21_5:
 	call	cpu_scheduler 
 	lw	ra, 12(sp) # 4-byte Folded Reload 
 	lw	s0, 8(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 16 
 	ret	
-kernel_Lfunc_end18:
+kernel_Lfunc_end21:
 	#	-- End function 
 current_process:
 	.Numeric
@@ -4156,6 +4320,8 @@ directory_inode:
 	.word	0
 directory_entries:
 	.word	0
+kernel_upt:
+	.word	0
 kernel_L.str:
 	.Text
 	.asciz	"[debug: ] "
@@ -4164,15 +4330,15 @@ kernel_L.str.1:
 kernel_L.str.2:
 	.asciz	"\n"
 kernel_L.str.3:
-	.asciz	"[kernel:] EXIT pid "
-kernel_L.str.4:
-	.asciz	" with status "
-kernel_L.str.5:
-	.asciz	"[kernel:] RUN "
-kernel_L.str.6:
 	.asciz	"File: "
-kernel_L.str.7:
+kernel_L.str.4:
 	.asciz	"\nLength: "
+kernel_L.str.5:
+	.asciz	"[kernel:] EXIT pid "
+kernel_L.str.6:
+	.asciz	" with status "
+kernel_L.str.7:
+	.asciz	"[kernel:] RUN "
 kernel_L.str.8:
 	.asciz	"finished create!\n"
 kernel_L.str.9:
@@ -4194,7 +4360,7 @@ kernel_L.str.14:
 kernel_L.str.15:
 	.asciz	"[kernel:] Failed to read directory file\n"
 kernel_L.str.16:
-	.asciz	"create-test.vmx"
+	.asciz	"init.vmx"
 kernel_L.str.17:
 	.asciz	"[kernel:] No init.vmx found\n"
 kernel_L.str.18:
@@ -4210,10 +4376,10 @@ kernel_L.str.18:
 	.Code
 mm_init:
 	#	%bb.0: 
-	addi	sp, sp, -16 
-	sw	ra, 12(sp) # 4-byte Folded Spill 
-	sw	s0, 8(sp) # 4-byte Folded Spill 
-	addi	s0, sp, 16 
+	addi	sp, sp, -32 
+	sw	ra, 28(sp) # 4-byte Folded Spill 
+	sw	s0, 24(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 32 
 mm_alloc_Lpcrel_hi0:
 	auipc	a0, %hi(%pcrel(free_list_head))
 	addi	a0, a0, %lo(%larel(free_list_head,mm_alloc_Lpcrel_hi0))
@@ -4227,59 +4393,155 @@ mm_alloc_Lpcrel_hi1:
 	auipc	a0, %hi(%pcrel(kernel_limit))
 	addi	a0, a0, %lo(%larel(kernel_limit,mm_alloc_Lpcrel_hi1))
 	lw	a0, 0(a0) 
+	lui	a1, 1 
+	addi	a1, a1, -1 
+	add	a0, a0, a1 
+	lui	a1, 1048575 
+	and	a0, a0, a1 
 	sw	a0, -12(s0) 
-	j	mm_alloc_LBB0_3 
-mm_alloc_LBB0_3:
-	lw	a0, -12(s0) 
-mm_alloc_Lpcrel_hi2:
-	auipc	a1, %hi(%pcrel(RAM_limit))
-	addi	a1, a1, %lo(%larel(RAM_limit,mm_alloc_Lpcrel_hi2))
-	lw	a1, 0(a1) 
-	bgeu	a0, a1, mm_alloc_LBB0_6 
-	j	mm_alloc_LBB0_4 
-mm_alloc_LBB0_4:
 	lw	a0, -12(s0) 
 	sw	a0, -16(s0) 
+	j	mm_alloc_LBB0_3 
+mm_alloc_LBB0_3:
+	lw	a0, -16(s0) 
+	lui	a1, 1 
+	add	a1, a0, a1 
+mm_alloc_Lpcrel_hi2:
+	auipc	a0, %hi(%pcrel(RAM_limit))
+	addi	a0, a0, %lo(%larel(RAM_limit,mm_alloc_Lpcrel_hi2))
+	lw	a0, 0(a0) 
+	bltu	a0, a1, mm_alloc_LBB0_6 
+	j	mm_alloc_LBB0_4 
+mm_alloc_LBB0_4:
+	lw	a0, -16(s0) 
+	sw	a0, -20(s0) 
 mm_alloc_Lpcrel_hi3:
 	auipc	a0, %hi(%pcrel(free_list_head))
 	addi	a1, a0, %lo(%larel(free_list_head,mm_alloc_Lpcrel_hi3))
 	lw	a0, 0(a1) 
-	lw	a2, -16(s0) 
+	lw	a2, -20(s0) 
 	sw	a0, 0(a2) 
-	lw	a0, -16(s0) 
+	lw	a0, -20(s0) 
 	sw	a0, 0(a1) 
 	j	mm_alloc_LBB0_5 
 mm_alloc_LBB0_5:
-	lw	a0, -12(s0) 
-	lui	a1, 16 
+	lw	a0, -16(s0) 
+	lui	a1, 1 
 	add	a0, a0, a1 
-	sw	a0, -12(s0) 
+	sw	a0, -16(s0) 
 	j	mm_alloc_LBB0_3 
 mm_alloc_LBB0_6:
-	lw	ra, 12(sp) # 4-byte Folded Reload 
-	lw	s0, 8(sp) # 4-byte Folded Reload 
-	addi	sp, sp, 16 
+	lw	ra, 28(sp) # 4-byte Folded Reload 
+	lw	s0, 24(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 32 
 	ret	
 mm_alloc_Lfunc_end0:
 	#	-- End function 
+map_page:
+	#	%bb.0: 
+	addi	sp, sp, -48 
+	sw	ra, 44(sp) # 4-byte Folded Spill 
+	sw	s0, 40(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 48 
+	sw	a0, -16(s0) 
+	sw	a1, -20(s0) 
+	sw	a2, -24(s0) 
+	sw	a3, -28(s0) 
+	lw	a0, -20(s0) 
+	srli	a0, a0, 22 
+	sw	a0, -32(s0) 
+	lw	a0, -20(s0) 
+	slli	a0, a0, 10 
+	srli	a0, a0, 22 
+	sw	a0, -36(s0) 
+	lw	a0, -16(s0) 
+	lw	a1, -32(s0) 
+	slli	a1, a1, 2 
+	add	a0, a0, a1 
+	lw	a0, 0(a0) 
+	sw	a0, -40(s0) 
+	lw	a0, -40(s0) 
+	bnez	a0, mm_alloc_LBB1_4 
+	j	mm_alloc_LBB1_1 
+mm_alloc_LBB1_1:
+	call	mm_allocate 
+	sw	a0, -44(s0) 
+	lw	a0, -44(s0) 
+	bnez	a0, mm_alloc_LBB1_3 
+	j	mm_alloc_LBB1_2 
+mm_alloc_LBB1_2:
+	li	a0, 0 
+	sb	a0, -9(s0) 
+	j	mm_alloc_LBB1_8 
+mm_alloc_LBB1_3:
+	lw	a0, -44(s0) 
+	ori	a0, a0, 7 
+	lw	a1, -16(s0) 
+	lw	a2, -32(s0) 
+	slli	a2, a2, 2 
+	add	a1, a1, a2 
+	sw	a0, 0(a1) 
+	j	mm_alloc_LBB1_5 
+mm_alloc_LBB1_4:
+	lw	a0, -40(s0) 
+	lui	a1, 1048575 
+	and	a0, a0, a1 
+	sw	a0, -44(s0) 
+	j	mm_alloc_LBB1_5 
+mm_alloc_LBB1_5:
+	lw	a0, -44(s0) 
+	lw	a1, -36(s0) 
+	slli	a1, a1, 2 
+	add	a0, a0, a1 
+	sw	a0, -48(s0) 
+	lw	a0, -48(s0) 
+	lbu	a0, 0(a0) 
+	andi	a0, a0, 1 
+	beqz	a0, mm_alloc_LBB1_7 
+	j	mm_alloc_LBB1_6 
+mm_alloc_LBB1_6:
+	li	a0, 0 
+	sb	a0, -9(s0) 
+	j	mm_alloc_LBB1_8 
+mm_alloc_LBB1_7:
+	lw	a0, -24(s0) 
+	lui	a1, 1048575 
+	and	a0, a0, a1 
+	lw	a1, -28(s0) 
+	andi	a1, a1, 252 
+	or	a0, a0, a1 
+	addi	a0, a0, 3 
+	lw	a1, -48(s0) 
+	sw	a0, 0(a1) 
+	li	a0, 1 
+	sb	a0, -9(s0) 
+	j	mm_alloc_LBB1_8 
+mm_alloc_LBB1_8:
+	lbu	a0, -9(s0) 
+	lw	ra, 44(sp) # 4-byte Folded Reload 
+	lw	s0, 40(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 48 
+	ret	
+mm_alloc_Lfunc_end1:
+	#	-- End function 
 mm_allocate:
 	#	%bb.0: 
-	addi	sp, sp, -16 
-	sw	ra, 12(sp) # 4-byte Folded Spill 
-	sw	s0, 8(sp) # 4-byte Folded Spill 
-	addi	s0, sp, 16 
+	addi	sp, sp, -32 
+	sw	ra, 28(sp) # 4-byte Folded Spill 
+	sw	s0, 24(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 32 
 	call	mm_init 
 mm_alloc_Lpcrel_hi4:
 	auipc	a0, %hi(%pcrel(free_list_head))
 	addi	a0, a0, %lo(%larel(free_list_head,mm_alloc_Lpcrel_hi4))
 	lw	a0, 0(a0) 
-	bnez	a0, mm_alloc_LBB1_2 
-	j	mm_alloc_LBB1_1 
-mm_alloc_LBB1_1:
+	bnez	a0, mm_alloc_LBB2_2 
+	j	mm_alloc_LBB2_1 
+mm_alloc_LBB2_1:
 	li	a0, 0 
 	sw	a0, -12(s0) 
-	j	mm_alloc_LBB1_3 
-mm_alloc_LBB1_2:
+	j	mm_alloc_LBB2_7 
+mm_alloc_LBB2_2:
 mm_alloc_Lpcrel_hi5:
 	auipc	a0, %hi(%pcrel(free_list_head))
 	addi	a1, a0, %lo(%larel(free_list_head,mm_alloc_Lpcrel_hi5))
@@ -4288,19 +4550,40 @@ mm_alloc_Lpcrel_hi5:
 	lw	a0, -16(s0) 
 	lw	a0, 0(a0) 
 	sw	a0, 0(a1) 
-	lw	a1, -16(s0) 
+	lw	a0, -16(s0) 
+	sw	a0, -20(s0) 
+	li	a0, 0 
+	sw	a0, -24(s0) 
+	j	mm_alloc_LBB2_3 
+mm_alloc_LBB2_3:
+	lw	a1, -24(s0) 
+	li	a0, 1023 
+	blt	a0, a1, mm_alloc_LBB2_6 
+	j	mm_alloc_LBB2_4 
+mm_alloc_LBB2_4:
+	lw	a0, -20(s0) 
+	lw	a1, -24(s0) 
+	slli	a1, a1, 2 
+	add	a1, a0, a1 
 	li	a0, 0 
 	sw	a0, 0(a1) 
+	j	mm_alloc_LBB2_5 
+mm_alloc_LBB2_5:
+	lw	a0, -24(s0) 
+	addi	a0, a0, 1 
+	sw	a0, -24(s0) 
+	j	mm_alloc_LBB2_3 
+mm_alloc_LBB2_6:
 	lw	a0, -16(s0) 
 	sw	a0, -12(s0) 
-	j	mm_alloc_LBB1_3 
-mm_alloc_LBB1_3:
+	j	mm_alloc_LBB2_7 
+mm_alloc_LBB2_7:
 	lw	a0, -12(s0) 
-	lw	ra, 12(sp) # 4-byte Folded Reload 
-	lw	s0, 8(sp) # 4-byte Folded Reload 
-	addi	sp, sp, 16 
+	lw	ra, 28(sp) # 4-byte Folded Reload 
+	lw	s0, 24(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 32 
 	ret	
-mm_alloc_Lfunc_end1:
+mm_alloc_Lfunc_end2:
 	#	-- End function 
 mm_deallocate:
 	#	%bb.0: 
@@ -4310,11 +4593,11 @@ mm_deallocate:
 	addi	s0, sp, 16 
 	sw	a0, -12(s0) 
 	lw	a0, -12(s0) 
-	bnez	a0, mm_alloc_LBB2_2 
-	j	mm_alloc_LBB2_1 
-mm_alloc_LBB2_1:
-	j	mm_alloc_LBB2_3 
-mm_alloc_LBB2_2:
+	bnez	a0, mm_alloc_LBB3_2 
+	j	mm_alloc_LBB3_1 
+mm_alloc_LBB3_1:
+	j	mm_alloc_LBB3_3 
+mm_alloc_LBB3_2:
 	lw	a0, -12(s0) 
 	sw	a0, -16(s0) 
 mm_alloc_Lpcrel_hi6:
@@ -4325,13 +4608,13 @@ mm_alloc_Lpcrel_hi6:
 	sw	a0, 0(a2) 
 	lw	a0, -16(s0) 
 	sw	a0, 0(a1) 
-	j	mm_alloc_LBB2_3 
-mm_alloc_LBB2_3:
+	j	mm_alloc_LBB3_3 
+mm_alloc_LBB3_3:
 	lw	ra, 12(sp) # 4-byte Folded Reload 
 	lw	s0, 8(sp) # 4-byte Folded Reload 
 	addi	sp, sp, 16 
 	ret	
-mm_alloc_Lfunc_end2:
+mm_alloc_Lfunc_end3:
 	#	-- End function 
 free_list_head:
 	.Numeric
