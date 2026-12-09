@@ -2300,13 +2300,6 @@ kernel_Lpcrel_hi14:
 	call	print 
 	lw	a0, -28(s0) 
 	call	print_dec 
-kernel_Lpcrel_hi15:
-	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi15))
-	lw	a1, 0(a0) 
-	lw	a0, 12(a1) 
-	addi	a0, a0, 4 
-	sw	a0, 12(a1) 
 	lw	a0, -28(s0) 
 	sw	a0, -12(s0) 
 	j	kernel_LBB5_11 
@@ -2325,26 +2318,26 @@ do_exit:
 	sw	s0, 24(sp) # 4-byte Folded Spill 
 	addi	s0, sp, 32 
 	sw	a0, -12(s0) 
-kernel_Lpcrel_hi16:
+kernel_Lpcrel_hi15:
 	auipc	a0, %hi(%pcrel(kernel_L.str.5))
-	addi	a0, a0, %lo(%larel(kernel_L.str.5,kernel_Lpcrel_hi16))
+	addi	a0, a0, %lo(%larel(kernel_L.str.5,kernel_Lpcrel_hi15))
 	call	print 
-kernel_Lpcrel_hi17:
+kernel_Lpcrel_hi16:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi17))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi16))
 	sw	a0, -20(s0) # 4-byte Folded Spill 
 	lw	a0, 0(a0) 
 	lw	a0, 20(a0) 
 	call	print_dec 
-kernel_Lpcrel_hi18:
+kernel_Lpcrel_hi17:
 	auipc	a0, %hi(%pcrel(kernel_L.str.6))
-	addi	a0, a0, %lo(%larel(kernel_L.str.6,kernel_Lpcrel_hi18))
+	addi	a0, a0, %lo(%larel(kernel_L.str.6,kernel_Lpcrel_hi17))
 	call	print 
 	lw	a0, -12(s0) 
 	call	print_dec 
-kernel_Lpcrel_hi19:
+kernel_Lpcrel_hi18:
 	auipc	a0, %hi(%pcrel(kernel_L.str.2))
-	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi19))
+	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi18))
 	call	print 
 	lw	a0, -20(s0) # 4-byte Folded Reload 
 	lw	a0, 0(a0) 
@@ -2365,31 +2358,31 @@ kernel_Lfunc_end6:
 	#	-- End function 
 do_run:
 	#	%bb.0: 
-	addi	sp, sp, -48 
-	sw	ra, 44(sp) # 4-byte Folded Spill 
-	sw	s0, 40(sp) # 4-byte Folded Spill 
-	addi	s0, sp, 48 
+	addi	sp, sp, -64 
+	sw	ra, 60(sp) # 4-byte Folded Spill 
+	sw	s0, 56(sp) # 4-byte Folded Spill 
+	addi	s0, sp, 64 
 	sw	a0, -16(s0) 
-kernel_Lpcrel_hi20:
+kernel_Lpcrel_hi19:
 	auipc	a0, %hi(%pcrel(kernel_L.str.7))
-	addi	a0, a0, %lo(%larel(kernel_L.str.7,kernel_Lpcrel_hi20))
+	addi	a0, a0, %lo(%larel(kernel_L.str.7,kernel_Lpcrel_hi19))
 	call	print 
 	lw	a0, -16(s0) 
 	call	print 
-kernel_Lpcrel_hi21:
+kernel_Lpcrel_hi20:
 	auipc	a0, %hi(%pcrel(kernel_L.str.2))
-	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi21))
+	addi	a0, a0, %lo(%larel(kernel_L.str.2,kernel_Lpcrel_hi20))
 	call	print 
-kernel_Lpcrel_hi22:
+kernel_Lpcrel_hi21:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi22))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi21))
 	lw	a0, 0(a0) 
 	beqz	a0, kernel_LBB7_2 
 	j	kernel_LBB7_1 
 kernel_LBB7_1:
-kernel_Lpcrel_hi23:
+kernel_Lpcrel_hi22:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi23))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi22))
 	lw	a1, 0(a0) 
 	lw	a0, 12(a1) 
 	addi	a0, a0, 4 
@@ -2398,27 +2391,54 @@ kernel_Lpcrel_hi23:
 kernel_LBB7_2:
 	call	mm_allocate 
 	sw	a0, -20(s0) 
-	lui	a0, 524288 
+	li	a0, 0 
 	sw	a0, -24(s0) 
-	call	mm_allocate 
-	sw	a0, -28(s0) 
-	li	a0, 84 
-	call	allocate 
-	sw	a0, -32(s0) 
-	lw	a0, -32(s0) 
-	bnez	a0, kernel_LBB7_4 
 	j	kernel_LBB7_3 
 kernel_LBB7_3:
-	lw	a0, -28(s0) 
+	lw	a1, -24(s0) 
+	li	a0, 511 
+	blt	a0, a1, kernel_LBB7_6 
+	j	kernel_LBB7_4 
+kernel_LBB7_4:
+kernel_Lpcrel_hi23:
+	auipc	a0, %hi(%pcrel(kernel_upt))
+	addi	a0, a0, %lo(%larel(kernel_upt,kernel_Lpcrel_hi23))
+	lw	a0, 0(a0) 
+	lw	a1, -24(s0) 
+	slli	a2, a1, 2 
+	add	a0, a0, a2 
+	lw	a0, 0(a0) 
+	lw	a1, -20(s0) 
+	add	a1, a1, a2 
+	sw	a0, 0(a1) 
+	j	kernel_LBB7_5 
+kernel_LBB7_5:
+	lw	a0, -24(s0) 
+	addi	a0, a0, 1 
+	sw	a0, -24(s0) 
+	j	kernel_LBB7_3 
+kernel_LBB7_6:
+	lui	a0, 524288 
+	sw	a0, -28(s0) 
+	call	mm_allocate 
+	sw	a0, -32(s0) 
+	li	a0, 84 
+	call	allocate 
+	sw	a0, -36(s0) 
+	lw	a0, -36(s0) 
+	bnez	a0, kernel_LBB7_8 
+	j	kernel_LBB7_7 
+kernel_LBB7_7:
+	lw	a0, -32(s0) 
 	call	mm_deallocate 
 	li	a0, -2 
 	sw	a0, -12(s0) 
-	j	kernel_LBB7_15 
-kernel_LBB7_4:
+	j	kernel_LBB7_19 
+kernel_LBB7_8:
 	lw	a0, -16(s0) 
 	call	getlength 
-	sw	a0, -36(s0) 
-	lw	a0, -36(s0) 
+	sw	a0, -40(s0) 
+	lw	a0, -40(s0) 
 	lui	a1, 1 
 	addi	a1, a1, -1 
 	add	a0, a0, a1 
@@ -2426,78 +2446,78 @@ kernel_LBB7_4:
 	srli	a1, a1, 20 
 	add	a0, a0, a1 
 	srai	a0, a0, 12 
-	sw	a0, -40(s0) 
-	li	a0, 0 
 	sw	a0, -44(s0) 
-	j	kernel_LBB7_5 
-kernel_LBB7_5:
-	lw	a0, -44(s0) 
-	lw	a1, -40(s0) 
-	bge	a0, a1, kernel_LBB7_10 
-	j	kernel_LBB7_6 
-kernel_LBB7_6:
+	li	a0, 0 
+	sw	a0, -48(s0) 
+	j	kernel_LBB7_9 
+kernel_LBB7_9:
+	lw	a0, -48(s0) 
+	lw	a1, -44(s0) 
+	bge	a0, a1, kernel_LBB7_14 
+	j	kernel_LBB7_10 
+kernel_LBB7_10:
 	call	mm_allocate 
-	sw	a0, -28(s0) 
-	lw	a0, -28(s0) 
-	bnez	a0, kernel_LBB7_8 
-	j	kernel_LBB7_7 
-kernel_LBB7_7:
+	sw	a0, -32(s0) 
 	lw	a0, -32(s0) 
+	bnez	a0, kernel_LBB7_12 
+	j	kernel_LBB7_11 
+kernel_LBB7_11:
+	lw	a0, -36(s0) 
 	call	deallocate 
 	li	a0, -3 
 	sw	a0, -12(s0) 
-	j	kernel_LBB7_15 
-kernel_LBB7_8:
+	j	kernel_LBB7_19 
+kernel_LBB7_12:
 	lw	a0, -20(s0) 
-	lw	a1, -24(s0) 
-	lw	a2, -44(s0) 
+	lw	a1, -28(s0) 
+	lw	a2, -48(s0) 
 	slli	a2, a2, 12 
 	add	a1, a1, a2 
-	lw	a2, -28(s0) 
-	li	a3, 224 
+	lw	a2, -32(s0) 
+	li	a3, 236 
 	call	map_page 
-	j	kernel_LBB7_9 
-kernel_LBB7_9:
-	lw	a0, -44(s0) 
+	j	kernel_LBB7_13 
+kernel_LBB7_13:
+	lw	a0, -48(s0) 
 	addi	a0, a0, 1 
-	sw	a0, -44(s0) 
-	j	kernel_LBB7_5 
-kernel_LBB7_10:
+	sw	a0, -48(s0) 
+	j	kernel_LBB7_9 
+kernel_LBB7_14:
 	lw	a0, -20(s0) 
 	call	set_pt 
-	lw	a0, -24(s0) 
+	lw	a0, -28(s0) 
 	lw	a1, -16(s0) 
-	lw	a2, -36(s0) 
+	lw	a2, -40(s0) 
 	call	read_filename_to_buffer 
-	sw	a0, -48(s0) 
+	sw	a0, -52(s0) 
 kernel_Lpcrel_hi24:
 	auipc	a0, %hi(%pcrel(kernel_upt))
 	addi	a0, a0, %lo(%larel(kernel_upt,kernel_Lpcrel_hi24))
 	lw	a0, 0(a0) 
 	call	set_pt 
-	lw	a0, -48(s0) 
-	bgez	a0, kernel_LBB7_14 
-	j	kernel_LBB7_11 
-kernel_LBB7_11:
-	lw	a0, -28(s0) 
+	lw	a0, -52(s0) 
+	bgez	a0, kernel_LBB7_18 
+	j	kernel_LBB7_15 
+kernel_LBB7_15:
+	lw	a0, -32(s0) 
 	call	mm_deallocate 
-	lw	a0, -48(s0) 
+	lw	a0, -52(s0) 
 	li	a1, -2 
-	bne	a0, a1, kernel_LBB7_13 
-	j	kernel_LBB7_12 
-kernel_LBB7_12:
+	bne	a0, a1, kernel_LBB7_17 
+	j	kernel_LBB7_16 
+kernel_LBB7_16:
 	li	a0, -1 
 	sw	a0, -12(s0) 
-	j	kernel_LBB7_15 
-kernel_LBB7_13:
+	j	kernel_LBB7_19 
+kernel_LBB7_17:
 	li	a0, -4 
 	sw	a0, -12(s0) 
-	j	kernel_LBB7_15 
-kernel_LBB7_14:
-	lw	a1, -32(s0) 
+	j	kernel_LBB7_19 
+kernel_LBB7_18:
+	lw	a1, -36(s0) 
 	lui	a0, 524288 
 	sw	a0, 12(a1) 
-	lw	a1, -32(s0) 
+	lw	a1, -36(s0) 
 	li	a0, -4 
 	sw	a0, 16(a1) 
 kernel_Lpcrel_hi25:
@@ -2506,27 +2526,27 @@ kernel_Lpcrel_hi25:
 	lw	a0, 0(a2) 
 	addi	a1, a0, 1 
 	sw	a1, 0(a2) 
-	lw	a1, -32(s0) 
+	lw	a1, -36(s0) 
 	sw	a0, 20(a1) 
 	lw	a0, -20(s0) 
-	lw	a1, -32(s0) 
+	lw	a1, -36(s0) 
 	sw	a0, 8(a1) 
-	lw	a0, -32(s0) 
+	lw	a0, -36(s0) 
 	addi	a0, a0, 24 
 	lw	a1, -16(s0) 
 	li	a2, 60 
 	call	string_copy 
-	lw	a0, -32(s0) 
+	lw	a0, -36(s0) 
 	call	insert_process 
-	lw	a0, -32(s0) 
+	lw	a0, -36(s0) 
 	lw	a0, 20(a0) 
 	sw	a0, -12(s0) 
-	j	kernel_LBB7_15 
-kernel_LBB7_15:
+	j	kernel_LBB7_19 
+kernel_LBB7_19:
 	lw	a0, -12(s0) 
-	lw	ra, 44(sp) # 4-byte Folded Reload 
-	lw	s0, 40(sp) # 4-byte Folded Reload 
-	addi	sp, sp, 48 
+	lw	ra, 60(sp) # 4-byte Folded Reload 
+	lw	s0, 56(sp) # 4-byte Folded Reload 
+	addi	sp, sp, 64 
 	ret	
 kernel_Lfunc_end7:
 	#	-- End function 
@@ -3907,6 +3927,13 @@ kernel_LBB17_11:
 	lw	a0, -16(s0) 
 	call	getlength 
 	sw	a0, -40(s0) 
+kernel_Lpcrel_hi61:
+	auipc	a0, %hi(%pcrel(current_process))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi61))
+	lw	a1, 0(a0) 
+	lw	a0, 12(a1) 
+	addi	a0, a0, 4 
+	sw	a0, 12(a1) 
 	j	kernel_LBB17_31 
 kernel_LBB17_12:
 	lw	a0, -12(s0) 
@@ -4020,9 +4047,9 @@ kernel_LBB17_35:
 	beqz	a0, kernel_LBB17_37 
 	j	kernel_LBB17_36 
 kernel_LBB17_36:
-kernel_Lpcrel_hi61:
+kernel_Lpcrel_hi62:
 	auipc	a0, %hi(%pcrel(current_process))
-	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi61))
+	addi	a0, a0, %lo(%larel(current_process,kernel_Lpcrel_hi62))
 	lw	a0, 0(a0) 
 	lw	a0, 16(a0) 
 	addi	a0, a0, -36 
@@ -4047,18 +4074,18 @@ do_alarm:
 	addi	s0, sp, 16 
 	sw	a0, -12(s0) 
 	sw	a1, -16(s0) 
-kernel_Lpcrel_hi62:
-	auipc	a0, %hi(%pcrel(preserved_epc))
-	addi	a0, a0, %lo(%larel(preserved_epc,kernel_Lpcrel_hi62))
-	lw	a0, 0(a0) 
 kernel_Lpcrel_hi63:
+	auipc	a0, %hi(%pcrel(preserved_epc))
+	addi	a0, a0, %lo(%larel(preserved_epc,kernel_Lpcrel_hi63))
+	lw	a0, 0(a0) 
+kernel_Lpcrel_hi64:
 	auipc	a1, %hi(%pcrel(current_process))
-	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi63))
+	addi	a1, a1, %lo(%larel(current_process,kernel_Lpcrel_hi64))
 	lw	a2, 0(a1) 
 	sw	a0, 12(a2) 
-kernel_Lpcrel_hi64:
+kernel_Lpcrel_hi65:
 	auipc	a0, %hi(%pcrel(preserved_sp))
-	addi	a0, a0, %lo(%larel(preserved_sp,kernel_Lpcrel_hi64))
+	addi	a0, a0, %lo(%larel(preserved_sp,kernel_Lpcrel_hi65))
 	lw	a0, 0(a0) 
 	lw	a1, 0(a1) 
 	sw	a0, 16(a1) 
@@ -4075,43 +4102,43 @@ fs_init:
 	sw	ra, 12(sp) # 4-byte Folded Spill 
 	sw	s0, 8(sp) # 4-byte Folded Spill 
 	addi	s0, sp, 16 
-kernel_Lpcrel_hi65:
+kernel_Lpcrel_hi66:
 	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi65))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi66))
 	lw	a0, 0(a0) 
 	beqz	a0, kernel_LBB19_2 
 	j	kernel_LBB19_1 
 kernel_LBB19_1:
-kernel_Lpcrel_hi66:
+kernel_Lpcrel_hi67:
 	auipc	a0, %hi(%pcrel(kernel_L.str.11))
-	addi	a0, a0, %lo(%larel(kernel_L.str.11,kernel_Lpcrel_hi66))
+	addi	a0, a0, %lo(%larel(kernel_L.str.11,kernel_Lpcrel_hi67))
 	call	print 
 	j	kernel_LBB19_10 
 kernel_LBB19_2:
 	call	mm_allocate 
 	mv	a1, a0 
-kernel_Lpcrel_hi67:
+kernel_Lpcrel_hi68:
 	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi67))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi68))
 	sw	a1, 0(a0) 
 	lw	a0, 0(a0) 
 	bnez	a0, kernel_LBB19_4 
 	j	kernel_LBB19_3 
 kernel_LBB19_3:
-kernel_Lpcrel_hi68:
+kernel_Lpcrel_hi69:
 	auipc	a0, %hi(%pcrel(kernel_L.str.12))
-	addi	a0, a0, %lo(%larel(kernel_L.str.12,kernel_Lpcrel_hi68))
+	addi	a0, a0, %lo(%larel(kernel_L.str.12,kernel_Lpcrel_hi69))
 	call	print 
 	call	halt_kernel 
 	j	kernel_LBB19_4 
 kernel_LBB19_4:
-kernel_Lpcrel_hi69:
-	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi69))
-	lw	a1, 0(a0) 
 kernel_Lpcrel_hi70:
+	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi70))
+	lw	a1, 0(a0) 
+kernel_Lpcrel_hi71:
 	auipc	a0, %hi(%pcrel(superblock))
-	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi70))
+	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi71))
 	sw	a1, 0(a0) 
 	lw	a1, 0(a0) 
 	li	a0, 0 
@@ -4119,26 +4146,26 @@ kernel_Lpcrel_hi70:
 	bgez	a0, kernel_LBB19_6 
 	j	kernel_LBB19_5 
 kernel_LBB19_5:
-kernel_Lpcrel_hi71:
+kernel_Lpcrel_hi72:
 	auipc	a0, %hi(%pcrel(kernel_L.str.13))
-	addi	a0, a0, %lo(%larel(kernel_L.str.13,kernel_Lpcrel_hi71))
+	addi	a0, a0, %lo(%larel(kernel_L.str.13,kernel_Lpcrel_hi72))
 	call	print 
 	call	halt_kernel 
 	j	kernel_LBB19_6 
 kernel_LBB19_6:
-kernel_Lpcrel_hi72:
+kernel_Lpcrel_hi73:
 	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi72))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi73))
 	lw	a0, 0(a0) 
 	lui	a1, 1 
 	add	a0, a0, a1 
-kernel_Lpcrel_hi73:
-	auipc	a1, %hi(%pcrel(directory_inode))
-	addi	a1, a1, %lo(%larel(directory_inode,kernel_Lpcrel_hi73))
-	sw	a0, 0(a1) 
 kernel_Lpcrel_hi74:
+	auipc	a1, %hi(%pcrel(directory_inode))
+	addi	a1, a1, %lo(%larel(directory_inode,kernel_Lpcrel_hi74))
+	sw	a0, 0(a1) 
+kernel_Lpcrel_hi75:
 	auipc	a0, %hi(%pcrel(superblock))
-	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi74))
+	addi	a0, a0, %lo(%larel(superblock,kernel_Lpcrel_hi75))
 	lw	a0, 0(a0) 
 	lw	a0, 12(a0) 
 	lw	a1, 0(a1) 
@@ -4146,38 +4173,38 @@ kernel_Lpcrel_hi74:
 	bgez	a0, kernel_LBB19_8 
 	j	kernel_LBB19_7 
 kernel_LBB19_7:
-kernel_Lpcrel_hi75:
+kernel_Lpcrel_hi76:
 	auipc	a0, %hi(%pcrel(kernel_L.str.14))
-	addi	a0, a0, %lo(%larel(kernel_L.str.14,kernel_Lpcrel_hi75))
+	addi	a0, a0, %lo(%larel(kernel_L.str.14,kernel_Lpcrel_hi76))
 	call	print 
 	call	halt_kernel 
 	j	kernel_LBB19_8 
 kernel_LBB19_8:
-kernel_Lpcrel_hi76:
+kernel_Lpcrel_hi77:
 	auipc	a0, %hi(%pcrel(fs_init.fs_metadata_blocks))
-	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi76))
+	addi	a0, a0, %lo(%larel(fs_init.fs_metadata_blocks,kernel_Lpcrel_hi77))
 	lw	a0, 0(a0) 
 	lui	a1, 2 
 	add	a1, a0, a1 
-kernel_Lpcrel_hi77:
+kernel_Lpcrel_hi78:
 	auipc	a0, %hi(%pcrel(directory_entries))
-	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi77))
+	addi	a0, a0, %lo(%larel(directory_entries,kernel_Lpcrel_hi78))
 	sw	a1, 0(a0) 
 	lui	a1, 1048575 
 	sw	a1, -12(s0) 
 	lw	a0, 0(a0) 
-kernel_Lpcrel_hi78:
+kernel_Lpcrel_hi79:
 	auipc	a1, %hi(%pcrel(directory_inode))
-	addi	a1, a1, %lo(%larel(directory_inode,kernel_Lpcrel_hi78))
+	addi	a1, a1, %lo(%larel(directory_inode,kernel_Lpcrel_hi79))
 	lw	a1, 0(a1) 
 	lw	a2, -12(s0) 
 	call	read_inode_to_buffer 
 	bgez	a0, kernel_LBB19_10 
 	j	kernel_LBB19_9 
 kernel_LBB19_9:
-kernel_Lpcrel_hi79:
+kernel_Lpcrel_hi80:
 	auipc	a0, %hi(%pcrel(kernel_L.str.15))
-	addi	a0, a0, %lo(%larel(kernel_L.str.15,kernel_Lpcrel_hi79))
+	addi	a0, a0, %lo(%larel(kernel_L.str.15,kernel_Lpcrel_hi80))
 	call	print 
 	call	halt_kernel 
 	j	kernel_LBB19_10 
@@ -4197,9 +4224,9 @@ init_vm:
 	call	mm_allocate 
 	sw	a0, -12(s0) 
 	lw	a0, -12(s0) 
-kernel_Lpcrel_hi80:
+kernel_Lpcrel_hi81:
 	auipc	a1, %hi(%pcrel(kernel_upt))
-	addi	a1, a1, %lo(%larel(kernel_upt,kernel_Lpcrel_hi80))
+	addi	a1, a1, %lo(%larel(kernel_upt,kernel_Lpcrel_hi81))
 	sw	a0, 0(a1) 
 	li	a0, 0 
 	sw	a0, -16(s0) 
@@ -4239,9 +4266,9 @@ kernel_LBB20_7:
 	bgeu	a0, a1, kernel_LBB20_10 
 	j	kernel_LBB20_8 
 kernel_LBB20_8:
-kernel_Lpcrel_hi81:
+kernel_Lpcrel_hi82:
 	auipc	a0, %hi(%pcrel(kernel_upt))
-	addi	a0, a0, %lo(%larel(kernel_upt,kernel_Lpcrel_hi81))
+	addi	a0, a0, %lo(%larel(kernel_upt,kernel_Lpcrel_hi82))
 	lw	a0, 0(a0) 
 	lw	a2, -24(s0) 
 	li	a3, 28 
@@ -4255,9 +4282,9 @@ kernel_LBB20_9:
 	sw	a0, -24(s0) 
 	j	kernel_LBB20_7 
 kernel_LBB20_10:
-kernel_Lpcrel_hi82:
+kernel_Lpcrel_hi83:
 	auipc	a0, %hi(%pcrel(kernel_upt))
-	addi	a0, a0, %lo(%larel(kernel_upt,kernel_Lpcrel_hi82))
+	addi	a0, a0, %lo(%larel(kernel_upt,kernel_Lpcrel_hi83))
 	lw	a0, 0(a0) 
 	call	set_kernel_page_table 
 	lw	ra, 28(sp) # 4-byte Folded Reload 
@@ -4273,9 +4300,9 @@ run_init:
 	sw	s0, 8(sp) # 4-byte Folded Spill 
 	addi	s0, sp, 16 
 	call	fs_init 
-kernel_Lpcrel_hi83:
+kernel_Lpcrel_hi84:
 	auipc	a0, %hi(%pcrel(kernel_L.str.16))
-	addi	a0, a0, %lo(%larel(kernel_L.str.16,kernel_Lpcrel_hi83))
+	addi	a0, a0, %lo(%larel(kernel_L.str.16,kernel_Lpcrel_hi84))
 	call	do_run 
 	sw	a0, -12(s0) 
 	lw	a0, -12(s0) 
@@ -4287,15 +4314,15 @@ kernel_LBB21_1:
 	bne	a0, a1, kernel_LBB21_3 
 	j	kernel_LBB21_2 
 kernel_LBB21_2:
-kernel_Lpcrel_hi84:
+kernel_Lpcrel_hi85:
 	auipc	a0, %hi(%pcrel(kernel_L.str.17))
-	addi	a0, a0, %lo(%larel(kernel_L.str.17,kernel_Lpcrel_hi84))
+	addi	a0, a0, %lo(%larel(kernel_L.str.17,kernel_Lpcrel_hi85))
 	call	print 
 	j	kernel_LBB21_4 
 kernel_LBB21_3:
-kernel_Lpcrel_hi85:
+kernel_Lpcrel_hi86:
 	auipc	a0, %hi(%pcrel(kernel_L.str.18))
-	addi	a0, a0, %lo(%larel(kernel_L.str.18,kernel_Lpcrel_hi85))
+	addi	a0, a0, %lo(%larel(kernel_L.str.18,kernel_Lpcrel_hi86))
 	call	print 
 	j	kernel_LBB21_4 
 kernel_LBB21_4:
