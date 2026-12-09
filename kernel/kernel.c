@@ -213,7 +213,7 @@ void do_exit(word_t status)
   print("\n");
 
   /* Deallocate the process's main memory space. */
-  mm_deallocate(current_process->base);
+  deallocate_pages(current_process->upt);
 
   /* Remove the process from the process list and deallocate its object. */
   process_s *process = current_process;
@@ -250,26 +250,12 @@ word_t do_run(char *filename){
   pte_t** upt = mm_allocate();
 
   /* Allocate main memory for the process. */
-  address_t virtual_page = 0x8000000000; // increment by MM_BLOCK_SIZE for each new process
+  address_t virtual_page = 0x80000000; // increment by MM_BLOCK_SIZE for each new process
   address_t physical_page = mm_allocate();
 
   /* Attempt to read the executable file into the main memory block. */
   // We loop through the file in chunks of MM_BLOCK_SIZE, reading each chunk into a new block of main memory and mapping it to the process's virtual address space.
   // LOOP
-
-  // use the filename to grab the size of the file.
-  
-  int file_length = getlength((char*)filename);
-  
-  int result = read_filename_to_buffer(virtual_page, filename, file_length);
-  if (result < 0)
-  {
-    mm_deallocate(physical_page);
-    if (result == FS_NO_SUCH_FILE)
-      return RUN_ERROR_NO_FILE;
-    else
-      return RUN_ERROR_TOO_LARGE;
-  }
 
   /* Create a new process object insert it. */
   process_s *process = allocate(sizeof(*process));
@@ -280,7 +266,12 @@ word_t do_run(char *filename){
     return RUN_ERROR_HEAP_ALLOC;
   }
 
-  int num_pages = file_length/ MM_BLOCK_SIZE;
+  // use the filename to grab the size of the file.
+  
+  int file_length = getlength((char*)filename);
+
+
+  int num_pages = (file_length + MM_BLOCK_SIZE - 1) / MM_BLOCK_SIZE;
   for (int i=0; i<num_pages; i++){
     physical_page = mm_allocate();
     if (physical_page == 0){
@@ -289,8 +280,25 @@ word_t do_run(char *filename){
     }
     map_page(upt, virtual_page + i*MM_BLOCK_SIZE, physical_page, PTE_UREAD | PTE_UWRITE | PTE_UEXEC);
   }
-  process->epc = 0;
-  process->sp = MM_BLOCK_SIZE;
+
+  // call set_pt to use the process's upt for reading to memory
+  set_pt(upt);
+  
+  int result = read_filename_to_buffer(virtual_page, filename, file_length);
+
+  set_pt(kernel_upt);
+
+  if (result < 0)
+  {
+    mm_deallocate(physical_page);
+    if (result == FS_NO_SUCH_FILE)
+      return RUN_ERROR_NO_FILE;
+    else
+      return RUN_ERROR_TOO_LARGE;
+  }
+
+  process->epc = 0x80000000;
+  process->sp = 0xFFFFFFFC;
   process->id = next_process_ID++;
   process->upt = upt;
   string_copy(process->executable, filename, sizeof(process->executable));
@@ -309,16 +317,7 @@ word_t do_run(char *filename){
  * \param msg A pointer to a null-terminated string in the process's address space.
  * \return <code>0</code> if the message was successfully printed; <code>-1</code> otherwise (e.g., the string pointer was invalid.)
  */
-word_t do_print(address_t msg)
-{
-
-  /* Translate the string's pointer from a virtual to a physical address, verifying that it is in range. */
-  msg = msg + current_process->base;
-  if (msg >= current_process->limit)
-  {
-    return -1;
-  }
-
+word_t do_print(address_t msg){
   /* Make the printing happen. */
   print((char *)msg);
   print("\n");
@@ -331,34 +330,50 @@ word_t do_print(address_t msg)
 } /* do_print () */
 /* =============================================================================================================================== */
 
-void do_invalid_address(){
-//invalid process, exit and deallocate
-  
-  if (eai != NULL){ 
-  //Deallocate the process's main memory space. 
-  mm_deallocate(current_process->base);
+void do_invalid_address(word_t virtual_address){
+// we get the virtual address from the eai CSR
+// invalid process, exit and deallocate
 
-  /* Remove the process from the process list and deallocate its object. */
-  process_s *process = current_process;
-  remove_process(process);
-  deallocate(process);
-} else {
-  //allocate new page to that null page assignment, its just not mapped yet
+  word_t upt_index = virtual_address >> 22;
+  word_t lpt_index = (virtual_address>> 12) & 0x3FF; // would be the same as calling our BASE_PAGE function
+
+  address_t upt_entry = (address_t)current_process->upt[upt_index];
+  pte_t* lpt = (pte_t*)PAGE_BASE(upt_entry); // clean the pointer
+
+  if (upt_entry != 0 && (lpt[lpt_index].physical_page != 0)) {
+    // SOMETHING WRONG
+    // call our function that deallocates all the pages in the page table
+    deallocate_pages(current_process->upt);
+    process_s *process = current_process;
+    remove_process(process);
+    deallocate(process);
+    mm_deallocate((address_t)current_process->upt);
+  } else {
+    //allocate new page to that null page assignment, its just not mapped yet
+    address_t physical_page = mm_allocate();
+    if (physical_page == 0)
+      return;
+    map_page(current_process->upt, virtual_address, physical_page, PTE_UREAD | PTE_UWRITE | PTE_UEXEC);
+  }
 }
+
+void deallocate_pages(pte_t **upt) {
+  for (int i = 0; i < MM_BLOCK_SIZE/sizeof(pte_t); i++){
+    pte_t* lpt = (pte_t*)PAGE_BASE((address_t)upt[i]);
+    if (lpt == NULL) {
+      continue;
+    }
+    for (int j = 0; j < MM_BLOCK_SIZE/sizeof(pte_t); j++){
+      if (lpt[j].physical_page != 0){
+        mm_deallocate(lpt[j].physical_page);
+      }
+    }
+    
+  }
 }
-
-
 
 int getlength(char *filename)
 {
-  address_t filename_addr = (address_t)filename + current_process->base;
-  if (filename_addr >= current_process->limit)
-  {
-    return -1;
-  }
-
-  filename = (char *)filename_addr;
-
   if (filename == NULL)
   {
     // We need to grab the number of entries in '/'
@@ -427,21 +442,6 @@ int read(char *filename, int offset, int length, void *buffer)
     return FS_INVAL_BUFFER;
   }
 
-  address_t filename_addr = (address_t)filename + current_process->base;
-  if (filename_addr >= current_process->limit)
-  {
-    return FS_INVAL_NAME;
-  }
-
-  filename = (char *)filename_addr;
-
-  address_t buffer_addr = (address_t)buffer + current_process->base;
-  if (buffer_addr >= current_process->limit)
-  {
-    return FS_INVAL_BUFFER;
-  }
-
-  buffer = (void *)buffer_addr;
 
   if (string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH)
   {
@@ -510,22 +510,6 @@ int write(char *filename, int offset, int length, void *buffer)
   {
     return FS_INVAL_BUFFER;
   }
-
-  address_t filename_addr = (address_t)filename + current_process->base;
-  if (filename_addr >= current_process->limit)
-  {
-    return FS_INVAL_NAME;
-  }
-
-  filename = (char *)filename_addr;
-
-  address_t buffer_addr = (address_t)buffer + current_process->base;
-  if (buffer_addr >= current_process->limit)
-  {
-    return FS_INVAL_BUFFER;
-  }
-
-  buffer = (void *)buffer_addr;
 
   if (string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH)
   {
@@ -658,13 +642,6 @@ int create(char *filename)
   {
     return FS_INVAL_NAME;
   }
-
-  address_t filename_addr = (address_t)filename + current_process->base;
-  if (filename_addr >= current_process->limit)
-  {
-    return FS_INVAL_NAME;
-  }
-  filename = (char *)filename_addr;
 
   if (string_length(filename, MAX_FILENAME_LEN + 1) > MAX_FILENAME_LENGTH)
   {
@@ -869,8 +846,7 @@ int rename(char *oldname, char *newname){
  * \param arg3 An additional argument; whether it is relevant depends upon which syscall is requested.
  * \param arg4 An additional argument; whether it is relevant depends upon which syscall is requested.
  */
-void do_syscall(word_t code, word_t arg0, word_t arg1, word_t arg2, word_t arg3, word_t arg4)
-{
+void do_syscall(word_t code, word_t arg0, word_t arg1, word_t arg2, word_t arg3, word_t arg4){
 
   /* Copy the preserved epc & sp into the process's info. */
   current_process->epc = preserved_epc;
@@ -950,7 +926,7 @@ void do_syscall(word_t code, word_t arg0, word_t arg1, word_t arg2, word_t arg3,
   /* If there is a return value, copy it into the current process's preserved a0 register space on its stack. */
   if (has_return_value)
   {
-    word_t *preserved_a0 = (word_t *)(current_process->base + current_process->sp + PRESERVED_A0_OFFSET);
+    word_t *preserved_a0 = (word_t *)(current_process->sp + PRESERVED_A0_OFFSET);
     *preserved_a0 = result;
   }
 

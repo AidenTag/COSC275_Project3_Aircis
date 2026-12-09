@@ -299,6 +299,10 @@ halt_kernel:
 ### ================================================================================================================================
     
 
+set_pt:
+   ## Set the page table pointer in the appropriate CSR.
+	csrw        pt,        a0
+
 
 ### ================================================================================================================================
 ### Procedure: userspace_jump
@@ -322,8 +326,8 @@ userspace_jump:
     csrs        md,        t0
 
     # If the requested cycles are zero, leave the al CSR as-is -- otherwise, set it to the requested number of user-mode cycles.
-    beqz        a4,        userspace_jump_end
-    csrw        al,        a4
+    beqz        a3,        userspace_jump_end
+    csrw        al,        a3
 
 userspace_jump_end:    
     eret
@@ -511,10 +515,6 @@ main_with_console:
     call        init_trap_table
     la        a0,        done_msg                    # arg[0] = done_msg
     call        print
-
-    ## Turn on virtual addressing.
-    li        t0,        0x4
-    csrs        md,        t0
     
     call         init_vm
     ## Call run_programs() to invoke each program ROM in turn.
