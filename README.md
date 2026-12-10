@@ -1,78 +1,63 @@
-# Project 3
+# Project 4: Paged Virtual Memory
 
 ## Marci, Aiden, Ailís
 
-## Testing
+## Building
 
-All commands are run from the project root. Build `fstool` with the `sys2` environment OFF (or will give failed to link error). Everything else needs `sys2` on.
+Run all commands from the project root. Build `fstool` with the `sys2` environment **off** (otherwise it fails to link). Everything else needs `sys2` **on**.
 
     $ micromamba deactivate
     $ (cd fstool && make)
     $ micromamba activate sys2
-
-Build the rest:
-
     (sys2) $ (cd bios && make)
     (sys2) $ (cd kernel && make)
     (sys2) $ (cd programs && make)
 
-(`programs/` reports an assembly error for `syscall-test-prog.vmx`. We do not use that program.)
+`programs/` reports an assembly error for `syscall-test-prog.vmx`. That program is not used.
 
-### Run a test
+## Running the test
 
-    (sys2) $ ./test.sh create-test
-    (sys2) $ ./test.sh create-write-test
+    (sys2) $ ./test.sh init
+    (sys2) $ ./fstool/make-block-device.sh bd 32
+    (sys2) $ ./fstool/fstool format bd
+    (sys2) $ ./fstool/fstool cpin bd kernel/kernel-image.vmx kernel.vmx
+    (sys2) $ ./fstool/fstool cpin bd programs/init-prog.vmx init.vmx
+    (sys2) $ ./fstool/fstool list bd
+    (sys2) $ f-simulate -b bd bios/bios-rom.vmx
 
-If you get "permission denied", run `chmod +x test.sh` once, or use `bash test.sh create-test`.
+At the simulator prompt, enter `set interface smart` and then `step 10000` a few times until the console shows `Halting...`, then `show console text`, then `exit`.
 
-`test.sh` makes a fresh block device, formats it, copies in the kernel (as `kernel.vmx`) and the chosen test program (as `init.vmx`, the program the kernel starts), and launches the simulator.
-
-Within the simulator, enter `step 10000` a few times until the console shows `Halting...`, then enter `show console text`, then `exit`.
-
-### Test 1: create-test
-
-Calls `create` on a new file.
-
-#### What you should see
+### What you should see
 
     [kernel:] Initializing trap table...done.
     [kernel:] RUN init.vmx
-    [debug: ] allocate(4096) -> ...
-    [debug: ] deallocate(...) [size = 4096]
-    [debug: ] allocate(88) -> ...
-    [debug: ] allocate(4096) -> ...
-    [debug: ] allocate(4096) -> ...
-    finished create!
-    [debug: ] deallocate(...) [size = 4096]
-    [debug: ] deallocate(...) [size = 4096]
-    [kernel:] EXIT pid 0 with status 0
-    [debug: ] deallocate(...) [size = 4096]
-    [kernel:] All processes terminated
+    [debug: ] allocate(84) -> 0x0000fe34
+    [debug: ] allocate(4096) -> 0x0000fe94
+    [debug: ] deallocate(0x0000fe94) [size = 4096]
+    File: init.vmx
+    Length: 2316
+    [debug: ] allocate(4096) -> 0x0000fe94
+    [debug: ] allocate(4096) -> 0x00010ea0
+    [debug: ] deallocate(0x00010ea0) [size = 4096]
+    [debug: ] deallocate(0x0000fe94) [size = 4096]
+    [init:  ] Running ROM #4
+    [kernel:] RUN [kernel:] Default handler called.
     [kernel:] Halting...
 
-(Addresses vary between runs.) This shows the kernel loading a program from the file system, running it, and `create` adding a file that is then found in the directory.
+### Demonstrated by outcome:
 
-### Test 2: create-write-test
+#### Paging is on and the kernel survives the switch
+`init_vm()` runs between the trap-table message and `RUN`. Everything printed after it (allocations, file-system reads, console output) happens with virtual addressing enabled, through the identity-mapped kernel half.
+#### The file system works under paging
+ The kernel finds `init.vmx` in the directory, reads its inode (`Length: 2316`), and reads the whole file into a kernel buffer. The block device's DMA uses the identity-mapped physical addresses.
+#### The process runs in its own virtual address space
+The image is copied into a frame mapped at `0x80000000` and the process is entered in user mode with its own UPT in `pt`. `[init:  ] Running ROM #4` is printed by the user program through the PRINT syscall. That means user code is executing at `0x80000000`, its stack at `0xFFFFF000` works (the CPU saves registers there on the `ecall`), and the kernel can read the message string at its user virtual address through the process's page table.
+#### The halt is expected, and it shows that page 0 is unmapped
+ `programs/init.c` is still our Project 2 init, which calls `run(4)` with a ROM number instead of a filename. The kernel treats `4` as a string pointer and reads address `0x4`. Page 0 is deliberately unmapped, so that access raises INVALID_ADDRESS. The default handler halts the system.
 
-Calls `create`, then `write`.
+## Known issues
 
-#### What you should see
-
-    [kernel:] RUN init.vmx
-    ...
-    finished create!
-    ...
-    CREATE: ok
-    ...
-    [kernel:] Default handler called.
-    [kernel:] Halting...
-
-`create` succeeds (`CREATE: ok`). The `write` call that follows crashes the kernel (see Known issues).
-
-## Known issues and limitations (we are going to work on these on our own time)
-
-- **`write` on a newly created (empty) file crashes** with "Default handler called". Likely causes: the whole-file buffer is allocated at the file's old size (0 bytes) but the new data is copied into it, and `create` does not clear the new inode's `blocks[]`.
-- **File system changes are in memory only.** `create`, `write`, `rename`, and `delete` update the kernel's copy of the directory and bitmap but do not write the directory back to the block device, so changes are visible within one run but do not persist between runs. We decided this was acceptable for now.
-- **`getlength`, `getdir`, `read`, `rename`, and `delete` are implemented in `kernel/kernel.c` but are not covered by a test program**, so they are untested. We know of likely problems in `rename`, `delete`, and `getdir`: they do not translate user-space addresses (base and limit) the way `read` and `write` do, and `delete` does not write the bitmap back.
-- **`init` was not rewritten to read `runlist.txt`.** The kernel starts whatever program is stored as `init.vmx` on the block device, which is how the tests above are run.
-- **`do_run()` does not translate a filename passed from a user program**, so the RUN system call only works for the kernel's own initial launch.
+#### `init` still uses ROM numbers.
+ `programs/init.c` should call `run()` with filenames (for example `"fib.vmx"`), and each of those programs would need to be copied onto the device.
+#### Carried over from Project 3:
+file-system changes (`create`, `write`, `rename`, `delete`) update only the kernel's in-memory directory and bitmap and are not written back to the block device. `delete` does not write the bitmap back.
